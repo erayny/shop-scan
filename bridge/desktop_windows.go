@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	_ "embed"
 	"fmt"
 	"log"
@@ -14,6 +15,7 @@ import (
 	"unsafe"
 
 	webview2 "github.com/jchv/go-webview2"
+	"github.com/jchv/go-webview2/webviewloader"
 )
 
 //go:embed icons/icon-16.png
@@ -82,13 +84,42 @@ func guard(logPath string) {
 	}
 }
 
+// preloadWebView2Loader writes Microsoft's WebView2Loader.dll (bundled with the
+// window library) to %LOCALAPPDATA%\Liftside\<arch> and loads it from disk.
+// Otherwise the library loads it straight into memory, which fails on 32-bit
+// Windows and closes the program before any window appears. Once a module named
+// WebView2Loader.dll is loaded, the library's own lookup finds and uses it.
+func preloadWebView2Loader() {
+	arch := "x64"
+	if processBits == 32 {
+		arch = "x86"
+	}
+	dir := filepath.Join(appDir(), arch)
+	path := filepath.Join(dir, "WebView2Loader.dll")
+	if cur, err := os.ReadFile(path); err != nil || !bytes.Equal(cur, webviewloader.WebView2Loader) {
+		os.MkdirAll(dir, 0o755)
+		if err := os.WriteFile(path, webviewloader.WebView2Loader, 0o644); err != nil {
+			log.Printf("could not write %s: %v", path, err)
+			return
+		}
+		log.Printf("wrote %s (%d bytes)", path, len(webviewloader.WebView2Loader))
+	}
+	if _, err := syscall.LoadLibrary(path); err != nil {
+		log.Printf("could not load %s: %v", path, err)
+		return
+	}
+	log.Printf("loaded %s from disk", path)
+}
+
 // runDesktop opens Liftside in its own window (Microsoft Edge WebView2, no browser
 // bar) and returns when the window is closed. It returns false if WebView2 is missing.
 func runDesktop(url string) bool {
 	logPath := startLog()
 	defer guard(logPath)
 	log.Printf("Liftside desktop starting (%d-bit), page %s, debug=%v", processBits, url, desktopDebug)
+	preloadWebView2Loader()
 	data := filepath.Join(appDir(), "WebView2")
+	log.Printf("creating window")
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
 		Debug:     desktopDebug,
