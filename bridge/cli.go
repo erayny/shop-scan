@@ -10,7 +10,15 @@ import (
 
 // runCLI handles `liftside-bridge devices | test | send <hex>`. Same safety
 // rules as the app: only OBD-II services 01 02 03 04 07 09 0A.
-func runCLI(w io.Writer, srv *Server, args []string, device string) int {
+type logOpts struct {
+	Seconds  int
+	Out      string
+	Pids     string
+	Imperial bool
+	Interval time.Duration
+}
+
+func runCLI(w io.Writer, srv *Server, args []string, device string, lo logOpts) int {
 	devs, err := srv.devices()
 	if err != nil {
 		fmt.Fprintln(w, "Could not read the J2534 driver list:", err)
@@ -26,8 +34,8 @@ func runCLI(w io.Writer, srv *Server, args []string, device string) int {
 		}
 		return 0
 	}
-	if args[0] != "test" && args[0] != "send" {
-		fmt.Fprintln(w, "Commands: devices | test | send <hex>   (options: -device \"name\")")
+	if args[0] != "test" && args[0] != "send" && args[0] != "log" {
+		fmt.Fprintln(w, "Commands: devices | test | send <hex> | log   (options: -device \"name\")")
 		return 2
 	}
 	var dev *Device
@@ -83,6 +91,9 @@ func runCLI(w io.Writer, srv *Server, args []string, device string) int {
 	if args[0] == "send" {
 		show(strings.ToUpper(args[1]), payload)
 		return 0
+	}
+	if args[0] == "log" {
+		return runLog(w, sess, lo.Seconds, lo.Out, lo.Pids, lo.Imperial, lo.Interval)
 	}
 	if v, err := sess.Volts(); err == nil {
 		fmt.Fprintf(w, "Battery    %.1f V\n", v)

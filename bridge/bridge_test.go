@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -156,7 +157,7 @@ func TestNoCarAnswer(t *testing.T) {
 
 func TestCLI(t *testing.T) {
 	var b strings.Builder
-	if code := runCLI(&b, NewServer(8534, "benz"), []string{"test"}, ""); code != 0 {
+	if code := runCLI(&b, NewServer(8534, "benz"), []string{"test"}, "", logOpts{}); code != 0 {
 		t.Fatalf("test exit %d\n%s", code, b.String())
 	}
 	out := b.String()
@@ -166,7 +167,49 @@ func TestCLI(t *testing.T) {
 		}
 	}
 	b.Reset()
-	if code := runCLI(&b, NewServer(8534, "benz"), []string{"send", "2EF190"}, ""); code != 2 || !strings.Contains(b.String(), "not allowed") {
+	if code := runCLI(&b, NewServer(8534, "benz"), []string{"send", "2EF190"}, "", logOpts{}); code != 2 || !strings.Contains(b.String(), "not allowed") {
 		t.Fatalf("write should be refused: %d %s", code, b.String())
+	}
+}
+
+func TestLogToCSV(t *testing.T) {
+	path := t.TempDir() + "/live.csv"
+	var b strings.Builder
+	if code := runCLI(&b, NewServer(8534, "benz"), []string{"log"}, "", logOpts{Seconds: 1, Out: path, Imperial: true}); code != 0 {
+		t.Fatalf("log exit %d\n%s", code, b.String())
+	}
+	data, _ := os.ReadFile(path)
+	lines := strings.Split(strings.TrimSpace(strings.TrimPrefix(string(data), "\uFEFF")), "\n")
+	if !strings.HasPrefix(lines[0], "Time (s),Clock,Engine RPM (rpm),Vehicle speed (mph),Coolant temperature (°F)") {
+		t.Fatalf("header %q", lines[0])
+	}
+	if len(lines) < 2 || !strings.Contains(lines[1], ",750.00,") || !strings.Contains(lines[1], ",181.40") {
+		t.Fatalf("rows %q", lines)
+	}
+}
+
+func TestLogDropsSilentSensor(t *testing.T) {
+	path := t.TempDir() + "/live.csv"
+	var b strings.Builder
+	start := time.Now()
+	// 42 (module voltage) is not answered by the simulated car.
+	runCLI(&b, NewServer(8534, "benz"), []string{"log"}, "", logOpts{Seconds: 3, Out: path, Pids: "0C,42", Imperial: true})
+	data, _ := os.ReadFile(path)
+	rows := len(strings.Split(strings.TrimSpace(string(data)), "\n")) - 1
+	if !strings.Contains(b.String(), "Control module voltage stopped answering") {
+		t.Fatalf("silent sensor not reported:\n%s", b.String())
+	}
+	if rows < 15 || rows > 35 {
+		t.Fatalf("%d rows in %v: want about 10 per second", rows, time.Since(start))
+	}
+}
+
+func TestPhysicalRequest(t *testing.T) {
+	for _, car := range []string{"benz", "lexus29"} {
+		s := open(t, car)
+		r, err := s.RequestECU(s.Ecus[0], []byte{0x09, 0x02}, time.Second)
+		if err != nil || len(r) != 1 || r[0].Ecu != s.Ecus[0] {
+			t.Fatalf("%s: %+v %v", car, r, err)
+		}
 	}
 }

@@ -184,6 +184,21 @@ const run = async () => {
     expect(await p.getByRole('button', { name: 'Engine RPM' }).getAttribute('aria-pressed') === 'false', 'toggle failed');
   });
 
+  await test('F04-H2', 'record live data and save it as a spreadsheet', async (p) => {
+    await connectDemo(p, 'camry');
+    await p.getByRole('link', { name: 'Live data' }).click();
+    await p.getByRole('button', { name: /Record/ }).click();
+    await p.getByText(/Recording · \d+ s · [1-9]\d* rows/).waitFor({ timeout: 15000 });
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Stop and save/ }).click()]);
+    expect(/^liftside-live-\d{8}-\d{6}\.csv$/.test(dl.suggestedFilename()), 'bad file name ' + dl.suggestedFilename());
+    const text = await (await import('node:fs')).promises.readFile(await dl.path(), 'utf8');
+    const lines = text.trim().split(/\r?\n/);
+    expect(lines[1].startsWith('Time (s),Clock,'), 'bad header ' + lines[1]);
+    expect(lines[1].includes('Engine RPM (rpm)'), 'RPM column missing');
+    expect(lines.length >= 3, 'no data rows');
+    await p.getByText(/Saved \d+ rows/).waitFor();
+  });
+
   await test('F06-H1', 'find a past report by plate and see the vehicle history', async (p) => {
     await scanCar(p, 'benz', { 'License plate': 'TEST123' });
     await p.goto(BASE + '#/reports');

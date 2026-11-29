@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Pause, Play } from 'lucide-react';
+import { Circle, Download, Pause, Play, Square } from 'lucide-react';
 import { useConn } from '../conn';
 import { Button, ButtonLink, Dialog, Empty, Field, Sparkline, StatusBadge, StatusPill, StepList, SystemRow, fmtDate } from '../kit';
 import { db, getSettings, type ScanRecord, type Vehicle, DEFAULT_SETTINGS, type Settings } from '../../db';
 import { PIDS, displayValue, formatNumber, pidDef } from '../../obd/decode';
 import { readLive, readSupportedPids } from '../../obd/scan';
+import { recordingCsv, recordingFileName, type RecordedRow } from '../../obd/recording';
 
 const title = (s: { year: string; make: string; model: string }) => [s.year, s.make, s.model].filter(Boolean).join(' ') || 'Vehicle';
 
@@ -92,6 +93,30 @@ export function Live() {
   const [series, setSeries] = useState<Record<number, { t: number; v: number }[]>>({});
   const pickedRef = useRef(picked); pickedRef.current = picked;
   const runRef = useRef(running); runRef.current = running;
+  const [recording, setRecording] = useState(false);
+  const recRef = useRef<RecordedRow[] | null>(null);
+  const [recCount, setRecCount] = useState(0);
+  const [recStart, setRecStart] = useState(0);
+  const [lastRec, setLastRec] = useState<RecordedRow[] | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => { if (!recording) return; const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, [recording]);
+
+  const startRec = () => { recRef.current = []; setRecCount(0); setRecStart(Date.now()); setRecording(true); setRunning(true); };
+  const download = (rows: RecordedRow[]) => {
+    const blob = new Blob([recordingCsv(rows, settings.units, conn.adapterName)], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = recordingFileName(rows[0]?.t);
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const stopRec = () => {
+    const rows = recRef.current ?? [];
+    recRef.current = null;
+    setRecording(false);
+    setLastRec(rows);
+    if (rows.length) download(rows);
+  };
 
   useEffect(() => { getSettings().then(setSettings); }, []);
   useEffect(() => {
@@ -105,12 +130,20 @@ export function Live() {
     (async () => {
       while (alive) {
         if (!runRef.current || pickedRef.current.length === 0) { await new Promise((r) => setTimeout(r, 200)); continue; }
+        const sweep: Record<number, number> = {};
         for (const pid of pickedRef.current) {
           if (!alive) break;
           try {
             const v = await readLive(conn.elm!, pid);
-            if (v !== null) setSeries((p) => ({ ...p, [pid]: [...(p[pid] ?? []).slice(-59), { t: Date.now(), v }] }));
+            if (v !== null) {
+              sweep[pid] = v;
+              setSeries((p) => ({ ...p, [pid]: [...(p[pid] ?? []).slice(-59), { t: Date.now(), v }] }));
+            }
           } catch { await new Promise((r) => setTimeout(r, 300)); }
+        }
+        if (recRef.current && Object.keys(sweep).length) {
+          recRef.current.push({ t: Date.now(), values: sweep });
+          setRecCount(recRef.current.length);
         }
       }
     })();
@@ -123,8 +156,24 @@ export function Live() {
     <>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h1 style={{ margin: 0 }}>Live data</h1>
-        <Button variant="secondary" onClick={() => setRunning(!running)}>{running ? <><Pause size={18} aria-hidden /> Pause</> : <><Play size={18} aria-hidden /> Resume</>}</Button>
+        <div className="row">
+          {recording
+            ? <Button variant="danger" onClick={stopRec}><Square size={16} aria-hidden /> Stop and save</Button>
+            : <Button onClick={startRec} disabled={supported === null || picked.length === 0}><Circle size={16} aria-hidden /> Record</Button>}
+          <Button variant="secondary" onClick={() => setRunning(!running)} disabled={recording}>{running ? <><Pause size={18} aria-hidden /> Pause</> : <><Play size={18} aria-hidden /> Resume</>}</Button>
+        </div>
       </div>
+      {recording && (
+        <p className="badge badge-confirmed" role="status" style={{ marginTop: 12 }}>
+          ● Recording · {Math.floor((Date.now() - recStart) / 1000)} s · {recCount} rows
+        </p>
+      )}
+      {!recording && lastRec && (
+        <p className="small" style={{ marginTop: 12 }}>
+          Saved {lastRec.length} rows as a spreadsheet file (CSV).{' '}
+          {lastRec.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => download(lastRec)}><Download size={14} aria-hidden /> Download again</button>}
+        </p>
+      )}
       <p className="small muted">Fewer sensors update faster. Tap to add or remove.</p>
       <div className="pid-picker" role="group" aria-label="Sensors">
         {PIDS.filter((p) => !supported || supported.includes(p.pid)).map((p) => (

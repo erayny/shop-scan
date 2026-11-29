@@ -118,7 +118,13 @@ func (s *simPassThru) Write(ch uint32, m Msg, timeoutMs uint32) error {
 		return nil
 	}
 	req := m.Data[4:]
+	to := binary.BigEndian.Uint32(m.Data[:4])
 	for _, e := range s.car.ecus {
+		functional := to == 0x7DF || to == 0x18DB33F1
+		physical := (!s.car.can29 && to == e.id-8) || (s.car.can29 && to == 0x18DA00F1|e.id<<8)
+		if !functional && !physical {
+			continue
+		}
 		data := s.answer(e, req)
 		if data == nil {
 			continue
@@ -166,14 +172,16 @@ func (s *simPassThru) answer(e *simEcu, req []byte) []byte {
 				return []byte{0x41, 0x01, a, 0, 0, 0}
 			}
 			return []byte{0x41, 0x01, a, c.ready[0], c.ready[1], c.ready[2]}
-		case 0x0C:
-			if e.isEngine {
-				return []byte{0x41, 0x0C, 0x0B, 0xB8}
-			}
-		case 0x05:
-			if e.isEngine {
-				return []byte{0x41, 0x05, 0x7B}
-			}
+		}
+		if !e.isEngine {
+			return nil
+		}
+		live := map[byte][]byte{
+			0x04: {0x4D}, 0x05: {0x7B}, 0x0B: {0x20}, 0x0C: {0x0B, 0xB8}, 0x0D: {0x00},
+			0x0F: {0x44}, 0x10: {0x01, 0x36}, 0x11: {0x26},
+		}
+		if v, ok := live[req[1]]; ok {
+			return append([]byte{0x41, req[1]}, v...)
 		}
 		return nil
 	case 0x03:

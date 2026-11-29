@@ -106,6 +106,16 @@ func OpenSession(pt PassThru, device string) (*Session, error) {
 // Request sends one functional OBD-II request and collects every ECU's reply.
 // The J2534 device does ISO-TP segmentation and flow control itself.
 func (s *Session) Request(payload []byte, timeout time.Duration) ([]Reply, error) {
+	return s.request(payload, timeout, "")
+}
+
+// RequestECU asks one module directly (physical addressing) and returns as soon
+// as it answers: much faster than a functional request for live data.
+func (s *Session) RequestECU(ecu string, payload []byte, timeout time.Duration) ([]Reply, error) {
+	return s.request(payload, timeout, ecu)
+}
+
+func (s *Session) request(payload []byte, timeout time.Duration, ecu string) ([]Reply, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	target := uint32(0x7DF)
@@ -113,6 +123,15 @@ func (s *Session) Request(payload []byte, timeout time.Duration) ([]Reply, error
 	if s.Setup.Family == "can29" {
 		target = 0x18DB33F1
 		flags |= flagCAN29BitID
+	}
+	if ecu != "" {
+		var n uint32
+		fmt.Sscanf(ecu, "%X", &n)
+		if s.Setup.Family == "can29" {
+			target = 0x18DA00F1 | n<<8
+		} else {
+			target = n - 8
+		}
 	}
 	_ = s.pt.ClearRx(s.ch)
 	msg := Msg{Protocol: protoISO15765, TxFlags: flags, Data: append(canID(target), payload...)}
@@ -142,11 +161,17 @@ func (s *Session) Request(payload []byte, timeout time.Duration) ([]Reply, error
 				continue
 			}
 			id := binary.BigEndian.Uint32(m.Data[:4])
-			ecu := fmt.Sprintf("%03X", id)
+			from := fmt.Sprintf("%03X", id)
 			if s.Setup.Family == "can29" {
-				ecu = fmt.Sprintf("%02X", id&0xFF)
+				from = fmt.Sprintf("%02X", id&0xFF)
 			}
-			out = append(out, Reply{Ecu: ecu, Data: append([]byte(nil), data...)})
+			if ecu != "" && from != ecu {
+				continue
+			}
+			out = append(out, Reply{Ecu: from, Data: append([]byte(nil), data...)})
+			if ecu != "" {
+				return out, nil
+			}
 			// Other ECUs answer within ~50 ms (P2); wait a little for them, then return.
 			quietUntil = time.Now().Add(150 * time.Millisecond)
 		}

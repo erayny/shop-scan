@@ -21,19 +21,25 @@ func main() {
 	port := flag.Int("port", 8534, "port on 127.0.0.1")
 	sim := flag.String("sim", "", "use a simulated device and car (benz, lexus29) instead of a real one")
 	noBrowser := flag.Bool("no-browser", false, "do not open the browser")
-	device := flag.String("device", "", "device name for test/send (default: the first one)")
+	device := flag.String("device", "", "device name for test/send/log (default: the first one)")
+	seconds := flag.Int("seconds", 60, "log: how long to record")
+	out := flag.String("out", "", "log: CSV file to write (default liftside-live-<date>-<time>.csv)")
+	pids := flag.String("pids", "", "log: sensors as hex PIDs, e.g. 0C,0D,05 (default: the common ones the car supports)")
+	metric := flag.Bool("metric", false, "log: km/h, °C, kPa instead of mph, °F, psi")
+	interval := flag.Duration("interval", 100*time.Millisecond, "log: shortest time between rows, e.g. 250ms or 1s")
 	flag.Usage = func() {
 		fmt.Println("Liftside Bridge. Run with no command to start the app on http://127.0.0.1:8534/")
 		fmt.Println("Commands:  devices          list J2534 drivers registered with Windows")
 		fmt.Println("           test             connect to the car and print modules, VIN, voltage, codes")
 		fmt.Println("           send <hex>       one OBD-II request, e.g. send 0902 (services 01 02 03 04 07 09 0A only)")
+		fmt.Println("           log              record live data to a CSV file, e.g. -seconds 120 log")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
 
 	srv := NewServer(*port, *sim)
 	if flag.NArg() > 0 {
-		os.Exit(runCLI(os.Stdout, srv, flag.Args(), *device))
+		os.Exit(runCLI(os.Stdout, srv, flag.Args(), *device, logOpts{Seconds: *seconds, Out: *out, Pids: *pids, Imperial: !*metric, Interval: *interval}))
 	}
 	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
 	if err != nil {
