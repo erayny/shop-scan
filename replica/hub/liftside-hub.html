@@ -1,0 +1,195 @@
+<title>Liftside Hub</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a shop-floor clipboard — dark header band like the app, then working sections stacked in reading order: get back in, links, commands, open job, setup. */
+:root {
+  --bg: #f4f7f6; --surface: #ffffff; --ink: #14201e; --muted: #556461; --line: #d9e2df;
+  --brand: #0f6e66; --brand-ink: #ffffff; --band: #12201e; --band-ink: #e9f2f0; --band-muted: #9fb5b0;
+  --warn: #8a5a00; --warn-bg: #fff4dc; --ok: #1d7a4a; --ok-bg: #e5f4ec; --code: #eef3f2;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1615; --surface: #151f1e; --ink: #e6eeec; --muted: #9db0ac; --line: #26332f;
+  --brand: #3fb8a9; --brand-ink: #06201c; --band: #091110; --band-ink: #e6eeec; --band-muted: #8aa29d;
+  --warn: #f0b84f; --warn-bg: #2b2210; --ok: #5ccf92; --ok-bg: #11291c; --code: #1c2827; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1615; --surface: #151f1e; --ink: #e6eeec; --muted: #9db0ac; --line: #26332f;
+  --brand: #3fb8a9; --brand-ink: #06201c; --band: #091110; --band-ink: #e6eeec; --band-muted: #8aa29d;
+  --warn: #f0b84f; --warn-bg: #2b2210; --ok: #5ccf92; --ok-bg: #11291c; --code: #1c2827; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--body); }
+.wrap { max-width: 880px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--brand); }
+h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h2 { font-size: 1.15rem; letter-spacing: .01em; display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
+h2 small { font: 500 .78rem var(--body); color: var(--muted); }
+.mono { font-family: var(--mono); }
+
+.band { background: var(--band); color: var(--band-ink); margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 28px); padding-bottom: 28px; }
+.band .wrap { display: grid; gap: 14px; }
+.brandline { display: flex; align-items: center; gap: 12px; }
+.brandline svg { flex: none; }
+.band h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); }
+.band p { margin: 0; color: var(--band-muted); max-width: 62ch; }
+.resume { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 10px; font: 600 .95rem var(--body); text-decoration: none; border: 1px solid transparent; cursor: pointer; }
+.btn-primary { background: var(--brand); color: var(--brand-ink); }
+.btn-ghost { background: transparent; color: var(--band-ink); border-color: #ffffff33; }
+.btn:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+main { display: grid; gap: 28px; padding-block: 28px 48px; }
+section { display: grid; gap: 12px; }
+
+.links { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.link { display: grid; gap: 2px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: var(--ink); min-width: 0; }
+.link:hover { border-color: var(--brand); }
+.link b { font-family: var(--display); font-weight: 700; }
+.link span { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+
+.cmds { display: grid; gap: 8px; }
+.cmd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.cmd code { font: 600 .9rem var(--mono); background: var(--code); padding: 6px 8px; border-radius: 6px; overflow-x: auto; white-space: nowrap; min-width: 0; }
+.cmd p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: .88rem; }
+.copy { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 600 .85rem var(--body); cursor: pointer; }
+.copy[data-done] { color: var(--ok); border-color: var(--ok); }
+.note { margin: 0; color: var(--muted); font-size: .9rem; }
+
+.job { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 600 .8rem var(--body); padding: 4px 10px; border-radius: 999px; background: var(--code); }
+.chip.warn { background: var(--warn-bg); color: var(--warn); }
+.chip.ok { background: var(--ok-bg); color: var(--ok); }
+.readings { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: .9rem; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+td.v { white-space: nowrap; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.steps label { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.steps label:hover { background: var(--code); }
+.steps input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--brand); }
+.steps input:checked + span { color: var(--muted); text-decoration: line-through; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.fact { padding: 12px 14px; border-left: 3px solid var(--line); }
+.fact b { display: block; font-family: var(--display); }
+.fact span { color: var(--muted); font-size: .9rem; }
+footer { color: var(--muted); font-size: .82rem; padding-bottom: 32px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="band">
+  <div class="wrap">
+    <div class="brandline">
+      <svg width="44" height="44" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0f6e66"/><rect x="118" y="112" width="44" height="300" rx="14" fill="#fff"/><rect x="350" y="112" width="44" height="300" rx="14" fill="#fff"/><rect x="118" y="232" width="276" height="36" rx="12" fill="#9fe3da"/><path d="M196 352l40 38 82-92" fill="none" stroke="#9fe3da" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h1>Liftside Hub</h1>
+    </div>
+    <p>Everything from the build of your shop scan tool and the open Land Rover job, in one place. Updated 29 Nov 2026.</p>
+    <div class="resume">
+      <a class="btn btn-primary" href="https://claude.ai/code/session_011XgbacSSwxMk5fYDGdCEVU">Back to this conversation</a>
+      <a class="btn btn-ghost" href="https://claude.ai/code">New session (Claude remembers Liftside)</a>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+<main>
+
+  <section aria-labelledby="links-h">
+    <h2 id="links-h">Links</h2>
+    <div class="links">
+      <a class="link" href="https://erayny.github.io/shop-scan/"><b>Liftside app</b><span>Open in Chrome on the tablet, then ⋮ → Install app</span></a>
+      <a class="link" href="https://erayny.github.io/shop-scan/downloads/liftside-bridge-32.exe"><b>Bridge, 32-bit</b><span>For the MaxiFlash VCMI (32-bit driver). Replace the copy in Downloads.</span></a>
+      <a class="link" href="https://erayny.github.io/shop-scan/downloads/liftside-bridge-64.exe"><b>Bridge, 64-bit</b><span>Only for 64-bit J2534 drivers</span></a>
+      <a class="link" href="https://github.com/erayny/shop-scan"><b>Code on GitHub</b><span>erayny/shop-scan · pushes to main publish automatically</span></a>
+      <a class="link" href="https://github.com/erayny/shop-scan/actions"><b>Publish runs</b><span>Green = tested, built and live</span></a>
+      <a class="link" href="https://erayny.github.io/shop-scan/downloads/SHA256SUMS.txt"><b>Checksums</b><span>SHA-256 for the bridge downloads</span></a>
+    </div>
+  </section>
+
+  <section aria-labelledby="cmd-h">
+    <h2 id="cmd-h">Bridge commands <small>type in the black command window in the bridge's folder on WHCCC-Tp</small></h2>
+    <div class="cmds">
+      <div class="cmd"><code id="c1">liftside-bridge-32.exe</code><button class="copy" data-for="c1">Copy</button><p>Start the app on this PC at 127.0.0.1:8534. Keep the window open while scanning.</p></div>
+      <div class="cmd"><code id="c2">liftside-bridge-32.exe devices</code><button class="copy" data-for="c2">Copy</button><p>List the J2534 drivers Windows knows about.</p></div>
+      <div class="cmd"><code id="c3">liftside-bridge-32.exe test</code><button class="copy" data-for="c3">Copy</button><p>Connect; print modules, VIN, battery voltage, stored / pending / permanent codes.</p></div>
+      <div class="cmd"><code id="c4">liftside-bridge-32.exe leancheck</code><button class="copy" data-for="c4">Copy</button><p>Guided: idle until 15/15, then hold ~2,500 rpm until 15/15. Prints what the data suggests.</p></div>
+      <div class="cmd"><code id="c5">liftside-bridge-32.exe -seconds 120 -pids 0C,23,10,0B,34 log</code><button class="copy" data-for="c5">Copy</button><p>Record RPM, rail pressure, airflow, boost and lambda to a CSV file for 2 minutes. Ctrl+C stops early.</p></div>
+      <div class="cmd"><code id="c6">liftside-bridge-32.exe send 0101</code><button class="copy" data-for="c6">Copy</button><p>One request, raw reply. Only reads (01 02 03 07 09 0A) and clear codes (04) are allowed.</p></div>
+    </div>
+    <p class="note">Pasting a command into the chat does not run it. Type it on the PC and send a photo of the result.</p>
+  </section>
+
+  <section aria-labelledby="job-h">
+    <h2 id="job-h">Open job: Land Rover, 4-cyl turbo-diesel <small>year and model not recorded yet</small></h2>
+    <div class="job">
+      <div class="chips">
+        <span class="chip warn">Lean, bank 1</span>
+        <span class="chip warn mono">P245B · EGR cooler bypass control range/performance</span>
+        <span class="chip ok">Live data recorded 28 Nov, MaxiFlash VCMI</span>
+      </div>
+      <div class="readings">
+        <table>
+          <thead><tr><th>Reading</th><th>Idle ~730 rpm</th><th>~2,500 rpm, no load</th><th>What it says</th></tr></thead>
+          <tbody>
+            <tr><td>Fuel rail pressure</td><td class="v">~5,100 psi (≈350 bar)</td><td class="v">~8,400–9,400 psi</td><td>Rises and tracks rpm. No sign of a supply problem.</td></tr>
+            <tr><td>Airflow (MAF)</td><td class="v">~9 g/s</td><td class="v">~33–42 g/s</td><td>About 4×. Healthy.</td></tr>
+            <tr><td>Boost</td><td class="v">~+0.5 psi</td><td class="v">~+3–5 psi</td><td>Turbo responds.</td></tr>
+            <tr><td>Charging</td><td class="v">14.9 V</td><td class="v">14.9 V</td><td>Normal.</td></tr>
+            <tr><td>Coolant</td><td class="v">221–225 °F</td><td class="v">—</td><td>Warm side. Check spec and fan.</td></tr>
+            <tr><td>Lambda</td><td class="v">2.000</td><td class="v">2.000</td><td>Pinned at the generic limit. Read it on the MaxiSys.</td></tr>
+            <tr><td>EGR command / error</td><td class="v">not reported</td><td class="v">not reported</td><td>Use MaxiSys Land Rover live data.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Generic data points away from fuel supply, MAF and turbo, and toward the EGR system (matches P245B) and the lambda reading.</p>
+      <ul class="steps" id="steps">
+        <li><label><input type="checkbox" id="s1"><span>P245B: check the bypass valve wiring and connector</span></label></li>
+        <li><label><input type="checkbox" id="s2"><span>P245B: check the vacuum hose and control solenoid (if vacuum-operated)</span></label></li>
+        <li><label><input type="checkbox" id="s3"><span>MaxiSys active test: command the EGR cooler bypass and confirm it moves (commanded = actual)</span></label></li>
+        <li><label><input type="checkbox" id="s4"><span>MaxiSys live data: actual vs commanded EGR position, actual vs target lambda</span></label></li>
+        <li><label><input type="checkbox" id="s5"><span>Check for exhaust leaks before the front lambda sensor (turbo and DPF flanges)</span></label></li>
+        <li><label><input type="checkbox" id="s6"><span>Clear codes, road-test under load while recording, run the Lean check again</span></label></li>
+        <li><label><input type="checkbox" id="s7"><span>Send Claude the exact lean code, year and model, and the results</span></label></li>
+      </ul>
+      <p class="note">Ticks are kept in this browser only.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="setup-h">
+    <h2 id="setup-h">Your setup</h2>
+    <div class="facts">
+      <div class="fact"><b>MaxiFlash VCMI on USB</b><span>32-bit J2534 driver from Autel's Maxi PC Suite. Use the 32-bit bridge.</span></div>
+      <div class="fact"><b>Windows PC WHCCC-Tp</b><span>Bridge lives in Downloads. Not reachable from cloud sessions yet: update the Claude app there, or start a session on that PC.</span></div>
+      <div class="fact"><b>Samsung tablet</b><span>Liftside in Chrome with a Bluetooth LE OBD adapter (Vgate iCar Pro BLE, OBDLink CX, Veepeak BLE+).</span></div>
+      <div class="fact"><b>Coverage</b><span>Engine and emissions over generic OBD-II, CAN cars on the bridge. OEM modules, coding and programming stay with the MaxiSys or TOPIx.</span></div>
+      <div class="fact"><b>JLR TOPIx</b><span>Dealer-level programming. A quoted official 1-day diagnostics + programming pass was ~$207; check the current price sheet.</span></div>
+      <div class="fact"><b>What Liftside never does</b><span>Write to or reprogram modules. The bridge refuses anything but reads and clear codes.</span></div>
+    </div>
+  </section>
+
+</main>
+<footer>Liftside is your shop's own tool. This page holds no customer data.</footer>
+</div>
+
+<script>
+document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', async () => {
+  const el = document.getElementById(b.dataset.for);
+  try { await navigator.clipboard.writeText(el.textContent); b.textContent = 'Copied'; b.dataset.done = ''; }
+  catch { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+  setTimeout(() => { b.textContent = 'Copy'; delete b.dataset.done; }, 2000);
+}));
+const KEY = 'liftside-hub-steps';
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+document.querySelectorAll('#steps input').forEach((i) => {
+  i.checked = !!saved[i.id];
+  i.addEventListener('change', () => { saved[i.id] = i.checked; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} });
+});
+</script>
