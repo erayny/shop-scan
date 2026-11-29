@@ -8,3 +8,5 @@ test-results
 dist-bridge
 bridge/web/*
 !bridge/web/.gitkeep
+bridge/helper/*
+!bridge/helper/.gitkeep

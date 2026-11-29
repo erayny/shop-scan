@@ -63,8 +63,14 @@ func appDir() string {
 
 // startLog sends log output to %LOCALAPPDATA%\Liftside\liftside.log (the desktop
 // program has no console) and returns the log path.
+var logStarted string
+
 func startLog() string {
+	if logStarted != "" {
+		return logStarted
+	}
 	path := filepath.Join(appDir(), "liftside.log")
+	logStarted = path
 	if st, err := os.Stat(path); err == nil && st.Size() > 1<<20 {
 		os.Remove(path)
 	}

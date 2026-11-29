@@ -58,6 +58,19 @@ func main() {
 	}
 	url := fmt.Sprintf("http://127.0.0.1:%d/", *port)
 	desktop := defaultMode == "desktop"
+	if desktop && helperAvailable && onlyDrivers32(srv) {
+		// 64-bit window, 32-bit driver: let the hidden 32-bit helper talk to the device.
+		startLog()
+		stop, err := startHelper32(*port)
+		if err != nil {
+			log.Printf("helper: %v", err)
+			messageBox("Liftside", "Liftside could not start its 32-bit helper for your J2534 device:\n\n"+err.Error())
+		} else {
+			runDesktop(url)
+			stop()
+			return
+		}
+	}
 	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
 	if err != nil {
 		if desktop {
@@ -115,6 +128,24 @@ func main() {
 	if err := h.Serve(ln); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+}
+
+// onlyDrivers32 is true when every registered J2534 driver is 32-bit and this program is 64-bit.
+func onlyDrivers32(srv *Server) bool {
+	if processBitsAll() != 64 {
+		return false
+	}
+	devs, _ := srv.devices()
+	n32 := 0
+	for _, d := range devs {
+		if d.Bits == 64 {
+			return false
+		}
+		if d.Bits == 32 {
+			n32++
+		}
+	}
+	return n32 > 0
 }
 
 func openBrowser(url string) {

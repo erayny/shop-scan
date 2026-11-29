@@ -28,7 +28,7 @@ jobs:
         run: |
           ./tools/build-bridge.sh
           mkdir -p dist/downloads
-          cp dist-bridge/Liftside-32.exe dist-bridge/Liftside-64.exe dist-bridge/liftside-bridge-32.exe dist-bridge/liftside-bridge-64.exe dist/downloads/
+          cp dist-bridge/Liftside.exe dist-bridge/liftside-bridge-32.exe dist-bridge/liftside-bridge-64.exe dist/downloads/
           (cd dist/downloads && sha256sum *.exe > SHA256SUMS.txt)
       - uses: actions/upload-pages-artifact@v3
         with:

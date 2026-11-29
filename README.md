@@ -28,9 +28,10 @@ from a web app. No adapter yet? Use **Connect → demo car** to try every screen
 
 ## Liftside for Windows (desktop program)
 
-**Liftside-32.exe** is Liftside as a Windows program: its own window, icon and
-taskbar entry, no browser. It includes the J2534 bridge, so it talks to a
-pass-thru device (such as the MaxiFlash VCMI) directly. Download it from the
+**Liftside.exe** is Liftside as a Windows program: its own window, icon and
+taskbar entry, no browser. It is 64-bit and includes the J2534 bridge; when the
+device's driver is 32-bit (such as the MaxiFlash VCMI), it runs a hidden 32-bit
+helper for it automatically. Download it from the
 site's `downloads/` folder and double-click it. It needs Microsoft's Edge
 WebView2 Runtime, which Windows 10 and 11 normally already have; if it is
 missing, Liftside says so and opens in the browser instead.
@@ -41,10 +42,11 @@ missing, Liftside says so and opens in the browser instead.
 - Scan results open with a system health ring and readiness tiles.
 - Scans are stored in `%LOCALAPPDATA%\Liftside`, separate from any browser.
 - If the window stays blank, `%LOCALAPPDATA%\Liftside\liftside.log` says why;
-  start it as `Liftside-32.exe -debug` to allow right-click → Inspect.
+  start it as `Liftside.exe -debug` to allow right-click → Inspect. The 32-bit
+  helper writes `liftside-helper.log` in the same folder.
   Move them with Settings → Export / Restore backup.
 
-Use **Liftside-64.exe** only with a 64-bit J2534 driver. The command-line
+The command-line
 `liftside-bridge-32.exe` below is still there for `test`, `log` and `leancheck`.
 
 ## On a Windows PC with a J2534 pass-thru (MaxiFlash and others)
