@@ -34,8 +34,8 @@ func runCLI(w io.Writer, srv *Server, args []string, device string, lo logOpts) 
 		}
 		return 0
 	}
-	if args[0] != "test" && args[0] != "send" && args[0] != "log" {
-		fmt.Fprintln(w, "Commands: devices | test | send <hex> | log   (options: -device \"name\")")
+	if args[0] != "test" && args[0] != "send" && args[0] != "log" && args[0] != "leancheck" {
+		fmt.Fprintln(w, "Commands: devices | test | send <hex> | log | leancheck   (options: -device \"name\")")
 		return 2
 	}
 	var dev *Device
@@ -94,6 +94,9 @@ func runCLI(w io.Writer, srv *Server, args []string, device string, lo logOpts) 
 	}
 	if args[0] == "log" {
 		return runLog(w, sess, lo.Seconds, lo.Out, lo.Pids, lo.Imperial, lo.Interval)
+	}
+	if args[0] == "leancheck" {
+		return runLeanCheck(w, sess, lo.Imperial, 4*time.Minute)
 	}
 	if v, err := sess.Volts(); err == nil {
 		fmt.Fprintf(w, "Battery    %.1f V\n", v)

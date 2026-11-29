@@ -39,6 +39,21 @@ device's own J2534 driver, the standard way PC software talks to these devices.
    `http://127.0.0.1:8534/`. Keep the window open while you scan.
 4. Connect → **J2534 pass-thru on this PC** → pick the device → **Connect pass-thru**.
 
+Command line (in a command window in the bridge's folder):
+
+| command | what it does |
+| --- | --- |
+| `liftside-bridge-32.exe devices` | J2534 drivers registered with Windows |
+| `liftside-bridge-32.exe test` | connect; print modules, VIN, voltage, codes |
+| `liftside-bridge-32.exe send 0902` | one OBD-II request, raw reply |
+| `liftside-bridge-32.exe -seconds 120 log` | record live data to a CSV file |
+| `liftside-bridge-32.exe leancheck` | guided idle / 2,500 rpm check for lean codes |
+
+The **Lean check** (also in the app: scan results → Lean check, or Live data)
+compares readings at idle and at ~2,500 rpm and says which pattern they
+suggest (air leak, fuel supply, MAF, EGR, lambda) and what to test next. It is
+a guide, not a diagnosis.
+
 If the bridge says the driver is 64-bit, use **liftside-bridge-64.exe** instead.
 Pass-thru covers **CAN cars** (most 2008 and newer); older K-line and J1850 cars
 are not read through pass-thru yet. The bridge only sends standard OBD-II reads

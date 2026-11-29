@@ -7,6 +7,7 @@ import { db, getSettings, newReportId, vehicleKey, type ScanRecord, type Setting
 import { readVin, runAutoScan, clearCodes, SCAN_STEPS, type StepId, type ScanDtc } from '../../obd/scan';
 import { displayValue, formatNumber, pidDef, vinMake, vinYear } from '../../obd/decode';
 import { BRAND } from '../../brand';
+import { LEAN_CODES } from '../../obd/leancheck';
 
 const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 
@@ -241,6 +242,7 @@ export function ScanView() {
       <div className="row no-print">
         <ButtonLink to={`/scan/${scan.id}/report`}><FileText size={18} aria-hidden /> Customer report</ButtonLink>
         <Button variant="secondary" onClick={rescan} disabled={!conn.elm}><RefreshCw size={18} aria-hidden /> Scan again</Button>
+        {r.dtcs.some((d) => LEAN_CODES[d.code]) && conn.elm && <ButtonLink to="/lean" variant="secondary">Lean check</ButtonLink>}
         <Button variant="danger" onClick={() => setConfirmClear(true)} disabled={!conn.elm || faults === 0}><Trash2 size={18} aria-hidden /> Clear codes</Button>
       </div>
       <p className="small no-print" style={{ marginTop: 12 }}><Link to={`/vehicles/${encodeURIComponent(scan.vehicleKey)}`}>Vehicle history (all visits)</Link></p>

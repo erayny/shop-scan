@@ -62,18 +62,21 @@ const bitmap = (base: number, pids: number[]) => {
 function liveBytes(pid: number, t: number, misfire: boolean): number[] | null {
   const s = t / 1000;
   const jitter = (n: number) => (Math.sin(s * 7.3) + Math.sin(s * 3.1)) * n;
-  const rpm = 750 + 120 * Math.max(0, Math.sin(s / 3)) + jitter(misfire ? 60 : 8);
+  // The lean demo car (misfire) is revved: idle 6 s, then ~2,500 rpm 8 s, repeating.
+  const revving = misfire && s % 14 >= 6;
+  const rpm = revving ? 2500 + jitter(20) : 750 + 120 * Math.max(0, Math.sin(s / 3)) + jitter(misfire ? 30 : 8);
   switch (pid) {
     case 0x04: return [Math.round((22 + jitter(2)) * 2.55)];
     case 0x05: return [Math.round(Math.min(90, 40 + s * 2)) + 40];
-    case 0x06: return [Math.round(128 + (misfire ? 14 : 1) + jitter(3))];
-    case 0x07: return [Math.round(128 + (misfire ? 18 : 2))];
+    // Lean demo: like a vacuum leak, lean at idle (~+25% total) and near normal at 2,500 rpm.
+    case 0x06: return [Math.round(128 + (misfire ? (revving ? 1 : 14) : 1) + jitter(3))];
+    case 0x07: return [Math.round(128 + (misfire ? (revving ? 5 : 18) : 2))];
     case 0x0b: return [Math.round(32 + jitter(2))];
     case 0x0c: { const v = Math.round(rpm * 4); return [v >> 8, v & 0xff]; }
     case 0x0d: return [0];
     case 0x0e: return [Math.round((10 + jitter(1.5) + 64) * 2)];
     case 0x0f: return [28 + 40];
-    case 0x10: { const v = Math.round((3.1 + jitter(0.2)) * 100); return [v >> 8, v & 0xff]; }
+    case 0x10: { const v = Math.round(((revving ? 12 : 3.1) + jitter(0.2)) * 100); return [v >> 8, v & 0xff]; }
     case 0x11: return [Math.round(15 * 2.55)];
     case 0x1f: { const v = Math.round(s); return [v >> 8, v & 0xff]; }
     case 0x2f: return [Math.round(0.62 * 255)];

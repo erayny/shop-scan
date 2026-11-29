@@ -33,6 +33,7 @@ func main() {
 		fmt.Println("           test             connect to the car and print modules, VIN, voltage, codes")
 		fmt.Println("           send <hex>       one OBD-II request, e.g. send 0902 (services 01 02 03 04 07 09 0A only)")
 		fmt.Println("           log              record live data to a CSV file, e.g. -seconds 120 log")
+		fmt.Println("           leancheck        guided idle / 2,500 rpm check for lean codes; says what the data suggests")
 		flag.PrintDefaults()
 	}
 	flag.Parse()

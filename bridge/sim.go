@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"sync"
+	"time"
 )
 
 // simPassThru is a pretend J2534 device plugged into a pretend car. It behaves
@@ -36,6 +37,8 @@ type simCar struct {
 	ready  [3]byte
 	ecus   []*simEcu
 	millis uint32
+	revs   bool // lean demo: idles 6 s, then ~2,500 rpm 8 s, repeating; trims like a vacuum leak
+	start  time.Time
 }
 
 func simCars() map[string]*simCar {
@@ -45,6 +48,8 @@ func simCars() map[string]*simCar {
 				{id: 0x7E8, stored: []string{"P0442", "P0446"}, pending: []string{"P0456"}, perm: []string{"P0442"}, isEngine: true},
 				{id: 0x7E9},
 			}},
+		"lean": {name: "Petrol with a vacuum leak (revved)", vin: "SALVA2AE0EH000777", ready: [3]byte{0x07, 0xE5, 0x00}, millis: 14100, revs: true, milOn: true,
+			ecus: []*simEcu{{id: 0x7E8, stored: []string{"P0171"}, isEngine: true}}},
 		"lexus29": {name: "2015 Lexus (29-bit CAN)", vin: "JTHBK1GG0F2000123", can29: true, ready: [3]byte{0x07, 0xE5, 0x00}, millis: 13900,
 			ecus: []*simEcu{{id: 0x10, isEngine: true}, {id: 0x18}}},
 	}
@@ -55,6 +60,7 @@ func newSimPassThru(car string) (*simPassThru, error) {
 	if !ok {
 		return nil, errors.New("no such demo car: " + car)
 	}
+	c.start = time.Now()
 	return &simPassThru{car: c}, nil
 }
 
@@ -160,6 +166,9 @@ func (s *simPassThru) answer(e *simEcu, req []byte) []byte {
 		switch req[1] {
 		case 0x00:
 			if e.isEngine {
+				if c.revs {
+					return []byte{0x41, 0x00, 0x1E, 0x3B, 0x80, 0x00} // + 06 07
+				}
 				return []byte{0x41, 0x00, 0x18, 0x3B, 0x80, 0x00} // 04 05 0B 0C 0D 0F 10 11
 			}
 			return []byte{0x41, 0x00, 0x00, 0x18, 0x00, 0x00}
@@ -179,6 +188,17 @@ func (s *simPassThru) answer(e *simEcu, req []byte) []byte {
 		live := map[byte][]byte{
 			0x04: {0x4D}, 0x05: {0x7B}, 0x0B: {0x20}, 0x0C: {0x0B, 0xB8}, 0x0D: {0x00},
 			0x0F: {0x44}, 0x10: {0x01, 0x36}, 0x11: {0x26},
+		}
+		if c.revs {
+			revving := int(time.Since(c.start).Seconds())%14 >= 6
+			rpm, stft, ltft, maf := 760, 142, 151, 310 // idle: +11% / +18%, 3.1 g/s
+			if revving {
+				rpm, stft, ltft, maf = 2500, 129, 134, 1200 // 2,500 rpm: +1% / +5%, 12 g/s
+			}
+			live[0x0C] = []byte{byte(rpm * 4 >> 8), byte(rpm * 4)}
+			live[0x06] = []byte{byte(stft)}
+			live[0x07] = []byte{byte(ltft)}
+			live[0x10] = []byte{byte(maf >> 8), byte(maf)}
 		}
 		if v, ok := live[req[1]]; ok {
 			return append([]byte{0x41, req[1]}, v...)

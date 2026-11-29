@@ -5,6 +5,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -227,5 +230,60 @@ func TestDieselPids(t *testing.T) {
 	}
 	if v := pidDefs[0x34].f([]byte{0xC0, 0x00, 0x80, 0x00}); v != 1.5 {
 		t.Fatalf("lambda %v", v)
+	}
+}
+
+func TestLeanFixtures(t *testing.T) {
+	files, _ := filepath.Glob("../tests/fixtures/lean-*.json")
+	if len(files) == 0 {
+		t.Fatal("no fixtures")
+	}
+	for _, f := range files {
+		raw, _ := os.ReadFile(f)
+		var fx struct {
+			Diesel bool
+			Rows   []map[string]float64
+			Expect []string
+		}
+		if err := json.Unmarshal(raw, &fx); err != nil {
+			t.Fatal(err)
+		}
+		var rows []Sample
+		for _, r := range fx.Rows {
+			smp := Sample{}
+			for k, v := range r {
+				if k == "rpm" {
+					smp[0x0C] = v
+					continue
+				}
+				n, _ := strconv.ParseUint(k, 16, 8)
+				smp[byte(n)] = v
+			}
+			rows = append(rows, smp)
+		}
+		_, _, enough, findings := analyzeLean(rows, fx.Diesel)
+		var got []string
+		for _, x := range findings {
+			if x.Kind != "info" {
+				got = append(got, x.ID)
+			}
+		}
+		sort.Strings(got)
+		sort.Strings(fx.Expect)
+		if !enough || strings.Join(got, ",") != strings.Join(fx.Expect, ",") {
+			t.Errorf("%s: got %v want %v", filepath.Base(f), got, fx.Expect)
+		}
+	}
+}
+
+func TestLeanCheckCommand(t *testing.T) {
+	if testing.Short() {
+		t.Skip("takes ~20 s")
+	}
+	var b strings.Builder
+	code := runCLI(&b, NewServer(8534, "lean"), []string{"leancheck"}, "", logOpts{Imperial: true})
+	out := b.String()
+	if code != 0 || !strings.Contains(out, "Related code on this car: P0171") || !strings.Contains(out, "[!] Lean at idle, better at higher rpm") {
+		t.Fatalf("exit %d\n%s", code, out)
 	}
 }

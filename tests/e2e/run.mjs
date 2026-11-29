@@ -199,6 +199,16 @@ const run = async () => {
     await p.getByText(/Saved \d+ rows/).waitFor();
   });
 
+  await test('L-1', 'lean check on a lean car: idle then 2,500 rpm, suggests an air leak', async (p) => {
+    await scanCar(p, 'accord');
+    await p.getByRole('link', { name: 'Lean check' }).click();
+    await p.getByText('Petrol engine').waitFor({ timeout: 15000 });
+    await p.getByRole('heading', { name: 'What the data suggests' }).waitFor({ timeout: 90000 });
+    expect(await p.getByText('Lean at idle, better at higher rpm').isVisible(), 'expected the air-leak pattern');
+    expect(await p.getByText('P0171', { exact: true }).isVisible(), 'P0171 not listed as related');
+    await axe(p, 'lean check');
+  });
+
   await test('F06-H1', 'find a past report by plate and see the vehicle history', async (p) => {
     await scanCar(p, 'benz', { 'License plate': 'TEST123' });
     await p.goto(BASE + '#/reports');

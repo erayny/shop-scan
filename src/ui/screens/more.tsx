@@ -174,7 +174,7 @@ export function Live() {
           {lastRec.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => download(lastRec)}><Download size={14} aria-hidden /> Download again</button>}
         </p>
       )}
-      <p className="small muted">Fewer sensors update faster. Tap to add or remove.</p>
+      <p className="small muted">Fewer sensors update faster. Tap to add or remove. Chasing a lean code? Try the guided <Link to="/lean">Lean check</Link>.</p>
       <div className="pid-picker" role="group" aria-label="Sensors">
         {PIDS.filter((p) => !supported || supported.includes(p.pid)).map((p) => (
           <button key={p.pid} className="chip" aria-pressed={picked.includes(p.pid)} onClick={() => toggle(p.pid)}>{p.name}</button>
