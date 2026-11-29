@@ -134,6 +134,7 @@ func (s *Server) Handler() http.Handler {
 		var body struct {
 			Hex       string
 			TimeoutMs int
+			Ecu       string
 		}
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body) != nil || !hexRe.MatchString(body.Hex) {
 			fail(w, 400, "bad request")
@@ -152,7 +153,22 @@ func (s *Server) Handler() http.Handler {
 			fail(w, 409, "Not connected to a car.")
 			return
 		}
-		replies, err := sess.Request(payload, t)
+		var replies []Reply
+		var err error
+		if body.Ecu != "" {
+			// Direct requests only to a module that answered when we connected.
+			known := false
+			for _, e := range sess.Ecus {
+				known = known || strings.EqualFold(e, body.Ecu)
+			}
+			if !known {
+				fail(w, 400, "unknown module "+body.Ecu)
+				return
+			}
+			replies, err = sess.RequestECU(strings.ToUpper(body.Ecu), payload, t)
+		} else {
+			replies, err = sess.Request(payload, t)
+		}
 		if err != nil {
 			fail(w, 502, err.Error())
 			return

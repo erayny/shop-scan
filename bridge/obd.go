@@ -146,7 +146,9 @@ func (s *Session) request(payload []byte, timeout time.Duration, ecu string) ([]
 		if now.After(deadline) || (!quietUntil.IsZero() && now.After(quietUntil)) {
 			return out, nil
 		}
-		msgs, err := s.pt.Read(s.ch, 16, 50)
+		// Ask for one message at a time: J2534 Read blocks until it has as many as asked
+		// for or the timeout passes, so 1 returns the moment a reply arrives.
+		msgs, err := s.pt.Read(s.ch, 1, 50)
 		if err != nil {
 			return out, err
 		}

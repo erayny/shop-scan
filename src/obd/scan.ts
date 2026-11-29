@@ -141,8 +141,14 @@ export async function clearCodes(elm: ObdLink): Promise<void> {
   await elm.request('04', 8000);
 }
 
+/** The engine module's id, for direct (physical) requests. */
+export const engineEcu = (elm: ObdLink) => elm.ecus.find((e) => ENGINE_IDS.includes(e)) ?? elm.ecus[0];
+
 export async function readLive(elm: ObdLink, pid: number): Promise<number | null> {
   if (!pidDef(pid)) return null;
-  const m = pickEngine(await elm.request('01' + hex2(pid)));
+  const cmd = '01' + hex2(pid);
+  const ecu = engineEcu(elm);
+  const msgs = elm.requestEcu && ecu ? await elm.requestEcu(ecu, cmd) : await elm.request(cmd);
+  const m = pickEngine(msgs);
   return m ? decodePidValue(m.data)?.value ?? null : null;
 }

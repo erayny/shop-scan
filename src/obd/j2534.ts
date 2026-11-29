@@ -65,6 +65,11 @@ export class J2534Link implements ObdLink {
     return r.replies.map((x) => ({ ecu: x.ecu, data: (x.data.match(/../g) ?? []).map((h) => parseInt(h, 16)) }));
   }
 
+  async requestEcu(ecu: string, cmd: string, timeoutMs = 1500): Promise<Message[]> {
+    const r = await call<{ replies: { ecu: string; data: string }[] }>('request', { hex: cmd, timeoutMs, ecu }, timeoutMs + 5000);
+    return r.replies.map((x) => ({ ecu: x.ecu, data: (x.data.match(/../g) ?? []).map((h) => parseInt(h, 16)) }));
+  }
+
   async voltage(): Promise<number | null> {
     try { return (await call<{ volts: number | null }>('voltage')).volts; } catch { return null; }
   }

@@ -170,3 +170,17 @@ describe('auto-scan against simulated cars', () => {
     await expect(elm.init()).rejects.toThrow(/ignition/i);
   });
 });
+
+describe('live data addressing', () => {
+  it('asks the engine module directly when the link supports it', async () => {
+    const calls: string[] = [];
+    const link = {
+      adapterName: 'x', protocolName: 'x', family: 'can11' as const, ecus: ['7E8', '7E9'],
+      request: async (cmd: string) => { calls.push('all ' + cmd); return []; },
+      requestEcu: async (ecu: string, cmd: string) => { calls.push(`${ecu} ${cmd}`); return [{ ecu, data: [0x41, 0x0c, 0x0b, 0xb8] }]; },
+      voltage: async () => null, close: async () => {},
+    };
+    expect(await readLive(link, 0x0c)).toBe(750);
+    expect(calls).toEqual(['7E8 010C']);
+  });
+});

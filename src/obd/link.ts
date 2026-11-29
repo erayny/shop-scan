@@ -13,6 +13,8 @@ export interface ObdLink {
   readonly ecus: string[];
   /** Hex service + PID, e.g. "0902". Empty array on no answer. */
   request(cmd: string, timeoutMs?: number): Promise<Message[]>;
+  /** Ask one module directly (faster: no waiting for other modules). Optional. */
+  requestEcu?(ecu: string, cmd: string, timeoutMs?: number): Promise<Message[]>;
   voltage(): Promise<number | null>;
   close(): Promise<void>;
 }

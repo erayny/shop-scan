@@ -287,3 +287,16 @@ func TestLeanCheckCommand(t *testing.T) {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 }
+
+func TestServerDirectRequest(t *testing.T) {
+	h := NewServer(8534, "benz").Handler()
+	do(t, h, "POST", "/api/connect", `{"device":"Demo pass-thru (simulated benz)"}`, nil)
+	code, out := do(t, h, "POST", "/api/request", `{"hex":"010C","ecu":"7E8"}`, nil)
+	reps, _ := out["replies"].([]any)
+	if code != 200 || len(reps) != 1 || reps[0].(map[string]any)["ecu"] != "7E8" {
+		t.Fatalf("direct request %d %v", code, out)
+	}
+	if code, _ := do(t, h, "POST", "/api/request", `{"hex":"010C","ecu":"7E0"}`, nil); code != 400 {
+		t.Fatalf("unknown module should be refused, got %d", code)
+	}
+}
