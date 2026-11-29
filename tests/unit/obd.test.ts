@@ -84,6 +84,8 @@ describe('decoders', () => {
     expect(describeDtc('P0302').text).toBe('Cylinder 2 misfire detected');
     expect(describeDtc('P0131').text).toMatch(/bank 1, sensor 1\) signal too low/);
     expect(describeDtc('P0135').text).toMatch(/heater/);
+    expect(describeDtc('P245B')).toEqual({ text: 'EGR cooler bypass control circuit range/performance', known: true });
+    expect(describeDtc('P2463').text).toMatch(/soot/);
     const u = describeDtc('P1234');
     expect(u.known).toBe(false);
     expect(u.text).toMatch(/Manufacturer-specific/);
