@@ -21,9 +21,20 @@ func main() {
 	port := flag.Int("port", 8534, "port on 127.0.0.1")
 	sim := flag.String("sim", "", "use a simulated device and car (benz, lexus29) instead of a real one")
 	noBrowser := flag.Bool("no-browser", false, "do not open the browser")
+	device := flag.String("device", "", "device name for test/send (default: the first one)")
+	flag.Usage = func() {
+		fmt.Println("Liftside Bridge. Run with no command to start the app on http://127.0.0.1:8534/")
+		fmt.Println("Commands:  devices          list J2534 drivers registered with Windows")
+		fmt.Println("           test             connect to the car and print modules, VIN, voltage, codes")
+		fmt.Println("           send <hex>       one OBD-II request, e.g. send 0902 (services 01 02 03 04 07 09 0A only)")
+		flag.PrintDefaults()
+	}
 	flag.Parse()
 
 	srv := NewServer(*port, *sim)
+	if flag.NArg() > 0 {
+		os.Exit(runCLI(os.Stdout, srv, flag.Args(), *device))
+	}
 	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
 	if err != nil {
 		fmt.Printf("Liftside Bridge cannot start: port %d is busy. Is it already running?\n", *port)

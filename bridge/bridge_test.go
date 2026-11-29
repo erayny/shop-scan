@@ -153,3 +153,20 @@ func TestNoCarAnswer(t *testing.T) {
 		t.Fatalf("want ignition hint, got %v", err)
 	}
 }
+
+func TestCLI(t *testing.T) {
+	var b strings.Builder
+	if code := runCLI(&b, NewServer(8534, "benz"), []string{"test"}, ""); code != 0 {
+		t.Fatalf("test exit %d\n%s", code, b.String())
+	}
+	out := b.String()
+	for _, want := range []string{"Modules: 7E8, 7E9", "Battery    12.4 V", "57 44 44 4E 47", "43 02 04 42 04 46"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+	b.Reset()
+	if code := runCLI(&b, NewServer(8534, "benz"), []string{"send", "2EF190"}, ""); code != 2 || !strings.Contains(b.String(), "not allowed") {
+		t.Fatalf("write should be refused: %d %s", code, b.String())
+	}
+}

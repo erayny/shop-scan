@@ -1,0 +1,99 @@
+package main
+
+import (
+	"encoding/hex"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+)
+
+// runCLI handles `liftside-bridge devices | test | send <hex>`. Same safety
+// rules as the app: only OBD-II services 01 02 03 04 07 09 0A.
+func runCLI(w io.Writer, srv *Server, args []string, device string) int {
+	devs, err := srv.devices()
+	if err != nil {
+		fmt.Fprintln(w, "Could not read the J2534 driver list:", err)
+		return 1
+	}
+	if args[0] == "devices" {
+		if len(devs) == 0 {
+			fmt.Fprintln(w, "No J2534 devices are registered with Windows. Install the device's J2534 driver.")
+			return 1
+		}
+		for i, d := range devs {
+			fmt.Fprintf(w, "%d. %s\n   vendor:    %s\n   driver:    %s (%d-bit)\n   protocols: %s\n", i+1, d.Name, d.Vendor, d.Library, d.Bits, d.Protocols)
+		}
+		return 0
+	}
+	if args[0] != "test" && args[0] != "send" {
+		fmt.Fprintln(w, "Commands: devices | test | send <hex>   (options: -device \"name\")")
+		return 2
+	}
+	var dev *Device
+	for i := range devs {
+		if device == "" || strings.EqualFold(devs[i].Name, device) {
+			dev = &devs[i]
+			break
+		}
+	}
+	if dev == nil {
+		fmt.Fprintln(w, "Device not found. Run `devices` to see the names.")
+		return 1
+	}
+	var payload []byte
+	if args[0] == "send" {
+		if len(args) < 2 || !hexRe.MatchString(args[1]) {
+			fmt.Fprintln(w, "Usage: send <hex>, for example: send 0902")
+			return 2
+		}
+		payload, _ = hex.DecodeString(args[1])
+		if !allowedService[payload[0]] {
+			fmt.Fprintf(w, "Service %02X is not allowed: only OBD-II reads (01 02 03 07 09 0A) and clear codes (04).\n", payload[0])
+			return 2
+		}
+	}
+	fmt.Fprintf(w, "Device: %s\nDriver: %s\n", dev.Name, dev.Library)
+	pt, err := srv.opener(*dev)
+	if err != nil {
+		fmt.Fprintln(w, "FAILED to load driver:", err)
+		return 1
+	}
+	fmt.Fprintln(w, "Driver loaded. Opening device and looking for the car...")
+	sess, err := OpenSession(pt, dev.Name)
+	if err != nil {
+		fmt.Fprintln(w, "FAILED:", err)
+		return 1
+	}
+	defer sess.Close()
+	fmt.Fprintf(w, "Car found on %s. Modules: %s\n", sess.Setup.Name, strings.Join(sess.Ecus, ", "))
+	show := func(label string, p []byte) {
+		r, err := sess.Request(p, 3*time.Second)
+		if err != nil {
+			fmt.Fprintf(w, "%-10s ERROR %v\n", label, err)
+			return
+		}
+		if len(r) == 0 {
+			fmt.Fprintf(w, "%-10s no answer\n", label)
+		}
+		for _, x := range r {
+			fmt.Fprintf(w, "%-10s %s: % X\n", label, x.Ecu, x.Data)
+		}
+	}
+	if args[0] == "send" {
+		show(strings.ToUpper(args[1]), payload)
+		return 0
+	}
+	if v, err := sess.Volts(); err == nil {
+		fmt.Fprintf(w, "Battery    %.1f V\n", v)
+	} else {
+		fmt.Fprintln(w, "Battery    not reported:", err)
+	}
+	show("VIN 0902", []byte{0x09, 0x02})
+	show("MIL 0101", []byte{0x01, 0x01})
+	show("Codes 03", []byte{0x03})
+	show("Pending 07", []byte{0x07})
+	show("Perm 0A", []byte{0x0A})
+	fmt.Fprintln(w, "Test finished. Copy everything above and send it to whoever is helping you.")
+	return 0
+}
