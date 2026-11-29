@@ -153,7 +153,7 @@ export function decodeSupported(data: number[]): number[] {
 
 export interface PidDef {
   pid: number; name: string; unit: string; bytes: number;
-  f: (b: number[]) => number; kind?: 'temp' | 'speed' | 'pressure';
+  f: (b: number[]) => number; kind?: 'temp' | 'speed' | 'pressure' | 'bar';
   min?: number; max?: number;
 }
 
@@ -172,6 +172,11 @@ export const PIDS: PidDef[] = [
   { pid: 0x10, name: 'Mass air flow', unit: 'g/s', bytes: 2, f: ([a, b]) => (256 * a + b) / 100, min: 0, max: 200 },
   { pid: 0x11, name: 'Throttle position', unit: '%', bytes: 1, f: ([a]) => (a * 100) / 255, min: 0, max: 100 },
   { pid: 0x1f, name: 'Run time since start', unit: 's', bytes: 2, f: ([a, b]) => 256 * a + b },
+  // Diesel: rail pressure, EGR and wideband lambda.
+  { pid: 0x23, name: 'Fuel rail pressure', unit: 'bar', bytes: 2, f: ([a, b]) => (10 * (256 * a + b)) / 100, kind: 'bar', min: 0, max: 2000 },
+  { pid: 0x2c, name: 'Commanded EGR', unit: '%', bytes: 1, f: ([a]) => (a * 100) / 255, min: 0, max: 100 },
+  { pid: 0x2d, name: 'EGR error', unit: '%', bytes: 1, f: ([a]) => ((a - 128) * 100) / 128, min: -100, max: 100 },
+  { pid: 0x34, name: 'Lambda, oxygen sensor 1 (wideband)', unit: 'λ', bytes: 2, f: ([a, b]) => (2 * (256 * a + b)) / 65536, min: 0.5, max: 2 },
   { pid: 0x2f, name: 'Fuel level', unit: '%', bytes: 1, f: ([a]) => (a * 100) / 255, min: 0, max: 100 },
   { pid: 0x33, name: 'Barometric pressure', unit: 'kPa', bytes: 1, f: ([a]) => a, kind: 'pressure' },
   { pid: 0x42, name: 'Control module voltage', unit: 'V', bytes: 2, f: ([a, b]) => (256 * a + b) / 1000, min: 10, max: 16 },
@@ -198,12 +203,13 @@ export function displayValue(def: PidDef, metric: number, units: Units): { value
     if (def.kind === 'temp') return { value: (metric * 9) / 5 + 32, unit: '°F' };
     if (def.kind === 'speed') return { value: metric * 0.621371, unit: 'mph' };
     if (def.kind === 'pressure') return { value: metric * 0.145038, unit: 'psi' };
+    if (def.kind === 'bar') return { value: metric * 14.5038, unit: 'psi' };
   }
   return { value: metric, unit: def.unit };
 }
 
 export function formatNumber(v: number, unit: string): string {
-  const digits = unit === 'V' || unit === 'g/s' || unit === 'psi' ? 1 : Math.abs(v) < 10 && unit === '%' ? 1 : 0;
+  const digits = unit === 'λ' ? 3 : unit === 'V' || unit === 'g/s' || unit === 'psi' || unit === 'bar' ? 1 : Math.abs(v) < 10 && unit === '%' ? 1 : 0;
   return v.toFixed(digits);
 }
 

@@ -213,3 +213,19 @@ func TestPhysicalRequest(t *testing.T) {
 		}
 	}
 }
+
+func TestDieselPids(t *testing.T) {
+	rail := pidDefs[0x23].f([]byte{0x0D, 0xAC})
+	if rail != 350 {
+		t.Fatalf("rail %v bar", rail)
+	}
+	if psi, unit := convert(pidDefs[0x23], rail, true); unit != "psi" || int(psi+0.5) != 5076 {
+		t.Fatalf("rail %v %s", psi, unit)
+	}
+	if v := pidDefs[0x2D].f([]byte{0x70}); v != -12.5 {
+		t.Fatalf("egr error %v", v)
+	}
+	if v := pidDefs[0x34].f([]byte{0xC0, 0x00, 0x80, 0x00}); v != 1.5 {
+		t.Fatalf("lambda %v", v)
+	}
+}

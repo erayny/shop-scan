@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   decodeDtc, decodeDtcList, decodeMilStatus, decodeSupported, decodeVin, parseFrames, protocolInfo,
-  decodePidValue, displayValue, pidDef, vinYear, vinMake,
+  decodePidValue, displayValue, pidDef, vinYear, vinMake, formatNumber,
 } from '../../src/obd/decode';
 import { describeDtc } from '../../src/obd/dtc-db';
 import { Elm327 } from '../../src/obd/elm327';
@@ -57,6 +57,16 @@ describe('decoders', () => {
     expect(decodePidValue([0x41, 0x0c, 0x0b, 0xb8])).toEqual({ pid: 0x0c, value: 750 });
     expect(decodePidValue([0x42, 0x05, 0x00, 0x7b], 2)).toEqual({ pid: 0x05, value: 83 });
     expect(displayValue(pidDef(0x05)!, 100, 'imperial')).toEqual({ value: 212, unit: '°F' });
+  });
+
+  it('decodes the diesel sensors', () => {
+    expect(decodePidValue([0x41, 0x23, 0x0d, 0xac])).toEqual({ pid: 0x23, value: 350 }); // 3500 x 10 kPa = 350 bar
+    expect(displayValue(pidDef(0x23)!, 350, 'imperial').unit).toBe('psi');
+    expect(Math.round(displayValue(pidDef(0x23)!, 350, 'imperial').value)).toBe(5076);
+    expect(decodePidValue([0x41, 0x2c, 0x80])!.value).toBeCloseTo(50.2, 1);
+    expect(decodePidValue([0x41, 0x2d, 0x70])!.value).toBe(-12.5);
+    expect(decodePidValue([0x41, 0x34, 0xc0, 0x00, 0x80, 0x00])!.value).toBe(1.5);
+    expect(formatNumber(1.5, 'λ')).toBe('1.500');
   });
 
   it('knows protocols, VIN year and make', () => {

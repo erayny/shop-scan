@@ -32,13 +32,18 @@ var pidDefs = map[byte]pidDef{
 	0x0F: {"Intake air temperature", "°C", "temp", 1, func(b []byte) float64 { return float64(b[0]) - 40 }},
 	0x10: {"Mass air flow", "g/s", "", 2, func(b []byte) float64 { return (256*float64(b[0]) + float64(b[1])) / 100 }},
 	0x11: {"Throttle position", "%", "", 1, func(b []byte) float64 { return float64(b[0]) * 100 / 255 }},
+	// Diesel: rail pressure, EGR and wideband lambda.
+	0x23: {"Fuel rail pressure", "bar", "bar", 2, func(b []byte) float64 { return 10 * (256*float64(b[0]) + float64(b[1])) / 100 }},
+	0x2C: {"Commanded EGR", "%", "", 1, func(b []byte) float64 { return float64(b[0]) * 100 / 255 }},
+	0x2D: {"EGR error", "%", "", 1, func(b []byte) float64 { return (float64(b[0]) - 128) * 100 / 128 }},
+	0x34: {"Lambda, oxygen sensor 1 (wideband)", "λ", "", 2, func(b []byte) float64 { return 2 * (256*float64(b[0]) + float64(b[1])) / 65536 }},
 	0x2F: {"Fuel level", "%", "", 1, func(b []byte) float64 { return float64(b[0]) * 100 / 255 }},
 	0x42: {"Control module voltage", "V", "", 2, func(b []byte) float64 { return (256*float64(b[0]) + float64(b[1])) / 1000 }},
 	0x46: {"Ambient air temperature", "°C", "temp", 1, func(b []byte) float64 { return float64(b[0]) - 40 }},
 	0x5C: {"Engine oil temperature", "°C", "temp", 1, func(b []byte) float64 { return float64(b[0]) - 40 }},
 }
 
-var defaultLogPids = []byte{0x0C, 0x0D, 0x05, 0x04, 0x11, 0x06, 0x07, 0x10, 0x0B, 0x0F, 0x0E, 0x42}
+var defaultLogPids = []byte{0x0C, 0x0D, 0x05, 0x04, 0x11, 0x06, 0x07, 0x10, 0x0B, 0x0F, 0x0E, 0x42, 0x23, 0x2C, 0x2D, 0x34}
 
 func convert(d pidDef, v float64, imperial bool) (float64, string) {
 	if imperial {
@@ -49,6 +54,8 @@ func convert(d pidDef, v float64, imperial bool) (float64, string) {
 			return v * 0.621371, "mph"
 		case "pressure":
 			return v * 0.145038, "psi"
+		case "bar":
+			return v * 14.5038, "psi"
 		}
 	}
 	return v, d.unit
@@ -105,7 +112,7 @@ func runLog(w io.Writer, s *Session, seconds int, outPath, pidList string, imper
 		for _, h := range strings.Split(pidList, ",") {
 			v, err := strconv.ParseUint(strings.TrimSpace(h), 16, 8)
 			if _, ok := pidDefs[byte(v)]; err != nil || !ok {
-				fmt.Fprintf(w, "Unknown sensor %q. Known: 04 05 06 07 08 09 0B 0C 0D 0E 0F 10 11 2F 42 46 5C\n", h)
+				fmt.Fprintf(w, "Unknown sensor %q. Known: 04 05 06 07 08 09 0B 0C 0D 0E 0F 10 11 23 2C 2D 2F 34 42 46 5C\n", h)
 				return 2
 			}
 			pids = append(pids, byte(v))
@@ -171,7 +178,11 @@ func runLog(w io.Writer, s *Session, seconds int, outPath, pidList string, imper
 				r, err := s.RequestECU(engine, []byte{0x01, p}, 500*time.Millisecond)
 				if rp := engineReply(r); err == nil && rp != nil && len(rp.Data) >= 2+pidDefs[p].bytes && rp.Data[0] == 0x41 && rp.Data[1] == p {
 					v, _ := convert(pidDefs[p], pidDefs[p].f(rp.Data[2:]), imperial)
-					cell = strconv.FormatFloat(v, 'f', 2, 64)
+					prec := 2
+					if pidDefs[p].unit == "λ" {
+						prec = 3
+					}
+					cell = strconv.FormatFloat(v, 'f', prec, 64)
 					got = true
 					misses[p] = 0
 				} else if misses[p]++; misses[p] == 3 {
