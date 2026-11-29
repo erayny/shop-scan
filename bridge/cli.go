@@ -11,6 +11,7 @@ import (
 // runCLI handles `liftside-bridge devices | test | send <hex>`. Same safety
 // rules as the app: only OBD-II services 01 02 03 04 07 09 0A.
 type logOpts struct {
+	Frames   int // dash: stop after this many frames (tests); 0 = until Ctrl+C
 	Seconds  int
 	Out      string
 	Pids     string
@@ -26,16 +27,25 @@ func runCLI(w io.Writer, srv *Server, args []string, device string, lo logOpts) 
 	}
 	if args[0] == "devices" {
 		if len(devs) == 0 {
-			fmt.Fprintln(w, "No J2534 devices are registered with Windows. Install the device's J2534 driver.")
+			fmt.Fprintln(w, badMark()+" "+paint(cRed, "No J2534 devices are registered with Windows.")+" Install the device's J2534 driver.")
 			return 1
 		}
-		for i, d := range devs {
-			fmt.Fprintf(w, "%d. %s\n   vendor:    %s\n   driver:    %s (%d-bit)\n   protocols: %s\n", i+1, d.Name, d.Vendor, d.Library, d.Bits, d.Protocols)
+		for _, d := range devs {
+			fit := okMark() + " " + paint(cGreen, "this program can load it")
+			if d.Bits != 0 && d.Bits != processBitsAll() {
+				fit = warnMark() + " " + paint(cAmber, fmt.Sprintf("needs the %d-bit program", d.Bits))
+			}
+			fmt.Fprint(w, box(d.Name, []string{
+				label("vendor    ") + d.Vendor,
+				label("driver    ") + d.Library + fmt.Sprintf(" (%d-bit)", d.Bits),
+				label("protocols ") + d.Protocols,
+				fit,
+			}, 72))
 		}
 		return 0
 	}
-	if args[0] != "test" && args[0] != "send" && args[0] != "log" && args[0] != "leancheck" {
-		fmt.Fprintln(w, "Commands: devices | test | send <hex> | log | leancheck   (options: -device \"name\")")
+	if args[0] != "test" && args[0] != "send" && args[0] != "log" && args[0] != "leancheck" && args[0] != "dash" {
+		fmt.Fprintln(w, "Commands: devices | test | dash | send <hex> | log | leancheck   (options: -device \"name\")")
 		return 2
 	}
 	var dev *Device
@@ -61,20 +71,20 @@ func runCLI(w io.Writer, srv *Server, args []string, device string, lo logOpts) 
 			return 2
 		}
 	}
-	fmt.Fprintf(w, "Device: %s\nDriver: %s\n", dev.Name, dev.Library)
+	fmt.Fprintf(w, "%s %s\n%s %s\n", label("Device"), strong(dev.Name), label("Driver"), dev.Library)
 	pt, err := srv.opener(*dev)
 	if err != nil {
-		fmt.Fprintln(w, "FAILED to load driver:", err)
+		fmt.Fprintln(w, badMark()+" "+paint(cRed, "FAILED to load driver: ")+err.Error())
 		return 1
 	}
-	fmt.Fprintln(w, "Driver loaded. Opening device and looking for the car...")
+	fmt.Fprintln(w, okMark()+" Driver loaded. "+label("Opening device and looking for the car..."))
 	sess, err := OpenSession(pt, dev.Name)
 	if err != nil {
-		fmt.Fprintln(w, "FAILED:", err)
+		fmt.Fprintln(w, badMark()+" "+paint(cRed, "FAILED: ")+err.Error())
 		return 1
 	}
 	defer sess.Close()
-	fmt.Fprintf(w, "Car found on %s. Modules: %s\n", sess.Setup.Name, strings.Join(sess.Ecus, ", "))
+	fmt.Fprintf(w, "%s Car found on %s. Modules: %s\n", okMark(), strong(sess.Setup.Name), strings.Join(sess.Ecus, ", "))
 	show := func(label string, p []byte) {
 		r, err := sess.Request(p, 3*time.Second)
 		if err != nil {
@@ -94,6 +104,9 @@ func runCLI(w io.Writer, srv *Server, args []string, device string, lo logOpts) 
 	}
 	if args[0] == "log" {
 		return runLog(w, sess, lo.Seconds, lo.Out, lo.Pids, lo.Imperial, lo.Interval)
+	}
+	if args[0] == "dash" {
+		return runDash(w, sess, lo.Imperial, lo.Frames)
 	}
 	if args[0] == "leancheck" {
 		return runLeanCheck(w, sess, lo.Imperial, 4*time.Minute)

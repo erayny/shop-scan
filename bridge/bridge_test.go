@@ -282,8 +282,8 @@ func TestLeanCheckCommand(t *testing.T) {
 	}
 	var b strings.Builder
 	code := runCLI(&b, NewServer(8534, "lean"), []string{"leancheck"}, "", logOpts{Imperial: true})
-	out := b.String()
-	if code != 0 || !strings.Contains(out, "Related code on this car: P0171") || !strings.Contains(out, "[!] Lean at idle, better at higher rpm") {
+	out := stripANSI(b.String())
+	if code != 0 || !strings.Contains(out, "Related code on this car: P0171") || !strings.Contains(out, "[!] ▲ Lean at idle, better at higher rpm") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 }
@@ -298,5 +298,23 @@ func TestServerDirectRequest(t *testing.T) {
 	}
 	if code, _ := do(t, h, "POST", "/api/request", `{"hex":"010C","ecu":"7E0"}`, nil); code != 400 {
 		t.Fatalf("unknown module should be refused, got %d", code)
+	}
+}
+
+func TestDashFrame(t *testing.T) {
+	var b strings.Builder
+	if code := runCLI(&b, NewServer(8534, "benz"), []string{"dash"}, "", logOpts{Imperial: true, Frames: 2}); code != 0 {
+		t.Fatalf("dash exit %d", code)
+	}
+	out := stripANSI(b.String())
+	for _, want := range []string{"LIFTSIDE · LIVE", "WDDNG8GB0AA000215", "CHECK ENGINE LIGHT ON", "Engine RPM", "750 rpm", "Battery  12.4 V"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("dash missing %q:\n%s", want, out)
+		}
+	}
+	for _, l := range strings.Split(out, "\n") {
+		if strings.HasPrefix(l, "│") && visibleLen(l) != 72 {
+			t.Errorf("box line is %d wide, want 72: %q", visibleLen(l), l)
+		}
 	}
 }

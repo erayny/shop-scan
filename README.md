@@ -40,6 +40,8 @@ missing, Liftside says so and opens in the browser instead.
 - Live data as **gauges**, a **multi-trace graph** or cards; Record to CSV.
 - Scan results open with a system health ring and readiness tiles.
 - Scans are stored in `%LOCALAPPDATA%\Liftside`, separate from any browser.
+- If the window stays blank, `%LOCALAPPDATA%\Liftside\liftside.log` says why;
+  start it as `Liftside-32.exe -debug` to allow right-click → Inspect.
   Move them with Settings → Export / Restore backup.
 
 Use **Liftside-64.exe** only with a 64-bit J2534 driver. The command-line
@@ -64,6 +66,7 @@ Command line (in a command window in the bridge's folder):
 | --- | --- |
 | `liftside-bridge-32.exe devices` | J2534 drivers registered with Windows |
 | `liftside-bridge-32.exe test` | connect; print modules, VIN, voltage, codes |
+| `liftside-bridge-32.exe dash` | full-screen live dashboard in the console (Ctrl+C to stop) |
 | `liftside-bridge-32.exe send 0902` | one OBD-II request, raw reply |
 | `liftside-bridge-32.exe -seconds 120 log` | record live data to a CSV file |
 | `liftside-bridge-32.exe leancheck` | guided idle / 2,500 rpm check for lean codes |

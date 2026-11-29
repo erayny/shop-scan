@@ -6,3 +6,5 @@ package main
 func runDesktop(url string) bool { return false }
 
 func messageBox(title, text string) {}
+
+func startLog() string { return "" }

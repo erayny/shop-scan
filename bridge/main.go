@@ -21,6 +21,9 @@ import (
 // the app opens in its own window instead of a browser.
 var defaultMode = "server"
 
+// desktopDebug turns on the WebView2 inspector (right-click → Inspect). Set with -debug.
+var desktopDebug bool
+
 func main() {
 	port := flag.Int("port", 8534, "port on 127.0.0.1")
 	sim := flag.String("sim", "", "use a simulated device and car (benz, lexus29) instead of a real one")
@@ -31,10 +34,12 @@ func main() {
 	pids := flag.String("pids", "", "log: sensors as hex PIDs, e.g. 0C,0D,05 (default: the common ones the car supports)")
 	metric := flag.Bool("metric", false, "log: km/h, °C, kPa instead of mph, °F, psi")
 	interval := flag.Duration("interval", 100*time.Millisecond, "log: shortest time between rows, e.g. 250ms or 1s")
+	flag.BoolVar(&desktopDebug, "debug", false, "desktop program: allow right-click → Inspect for troubleshooting")
 	flag.Usage = func() {
 		fmt.Println("Liftside Bridge. Run with no command to start the app on http://127.0.0.1:8534/")
 		fmt.Println("Commands:  devices          list J2534 drivers registered with Windows")
 		fmt.Println("           test             connect to the car and print modules, VIN, voltage, codes")
+		fmt.Println("           dash             full-screen live dashboard in this window (Ctrl+C to stop)")
 		fmt.Println("           send <hex>       one OBD-II request, e.g. send 0902 (services 01 02 03 04 07 09 0A only)")
 		fmt.Println("           log              record live data to a CSV file, e.g. -seconds 120 log")
 		fmt.Println("           leancheck        guided idle / 2,500 rpm check for lean codes; says what the data suggests")
@@ -43,6 +48,11 @@ func main() {
 	flag.Parse()
 
 	srv := NewServer(*port, *sim)
+	desktopMode := defaultMode == "desktop"
+	if !desktopMode {
+		enableVT()
+		fmt.Print(banner())
+	}
 	if flag.NArg() > 0 {
 		os.Exit(runCLI(os.Stdout, srv, flag.Args(), *device, logOpts{Seconds: *seconds, Out: *out, Pids: *pids, Imperial: !*metric, Interval: *interval}))
 	}
@@ -61,7 +71,11 @@ func main() {
 	}
 	if desktop {
 		h := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 5 * time.Second}
-		go h.Serve(ln)
+		go func() {
+			if err := h.Serve(ln); err != nil && err != http.ErrServerClosed {
+				log.Printf("server stopped: %v", err)
+			}
+		}()
 		if !runDesktop(url) {
 			// No WebView2: keep serving for the browser window we opened until the user quits.
 			messageBox("Liftside", "Liftside is running in your browser. Click OK to stop it.")
@@ -70,16 +84,17 @@ func main() {
 		h.Close()
 		return
 	}
-	fmt.Println("Liftside Bridge is running.")
-	fmt.Println("Open " + url + " in Chrome or Edge. Keep this window open while you scan; close it to stop.")
+	fmt.Println(okMark() + " " + strong("Liftside Bridge is running."))
+	fmt.Println(label("  Open ") + paint(cBold+cTeal, url) + label(" in Chrome or Edge. Keep this window open while you scan; close it to stop."))
+	fmt.Println(label("  Try ") + strong("liftside-bridge-32.exe dash") + label(" for a live dashboard right here in the console."))
 	if devs, _ := srv.devices(); len(devs) == 0 {
-		fmt.Println("No J2534 device is installed on this PC yet. Install your device's J2534 driver, then restart the bridge.")
+		fmt.Println("  " + warnMark() + " " + paint(cAmber, "No J2534 device is installed on this PC yet.") + " Install your device's J2534 driver, then restart the bridge.")
 	} else {
 		for _, d := range devs {
 			if d.Bits > 0 {
-				fmt.Printf("  found: %s (%d-bit driver)\n", d.Name, d.Bits)
+				fmt.Printf("  %s found %s %s\n", okMark(), strong(d.Name), label(fmt.Sprintf("(%d-bit driver)", d.Bits)))
 			} else {
-				fmt.Printf("  found: %s\n", d.Name)
+				fmt.Printf("  %s found %s\n", okMark(), strong(d.Name))
 			}
 		}
 	}

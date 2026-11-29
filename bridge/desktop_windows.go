@@ -4,9 +4,13 @@ package main
 
 import (
 	_ "embed"
+	"fmt"
+	"log"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"syscall"
+	"time"
 	"unsafe"
 
 	webview2 "github.com/jchv/go-webview2"
@@ -49,12 +53,45 @@ func messageBox(title, text string) {
 	procMessageBoxW.Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x40) // MB_ICONINFORMATION
 }
 
+func appDir() string {
+	d := filepath.Join(os.Getenv("LOCALAPPDATA"), "Liftside")
+	os.MkdirAll(d, 0o755)
+	return d
+}
+
+// startLog sends log output to %LOCALAPPDATA%\Liftside\liftside.log (the desktop
+// program has no console) and returns the log path.
+func startLog() string {
+	path := filepath.Join(appDir(), "liftside.log")
+	if st, err := os.Stat(path); err == nil && st.Size() > 1<<20 {
+		os.Remove(path)
+	}
+	if f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+		log.SetOutput(f)
+	}
+	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
+	return path
+}
+
+// guard shows any crash in a message box and the log instead of vanishing silently.
+func guard(logPath string) {
+	if r := recover(); r != nil {
+		log.Printf("CRASH: %v\n%s", r, debug.Stack())
+		messageBox("Liftside stopped", fmt.Sprintf("Liftside hit an error and has to close:\n\n%v\n\nDetails are in:\n%s", r, logPath))
+		os.Exit(1)
+	}
+}
+
 // runDesktop opens Liftside in its own window (Microsoft Edge WebView2, no browser
 // bar) and returns when the window is closed. It returns false if WebView2 is missing.
 func runDesktop(url string) bool {
-	data := filepath.Join(os.Getenv("LOCALAPPDATA"), "Liftside", "WebView2")
+	logPath := startLog()
+	defer guard(logPath)
+	log.Printf("Liftside desktop starting (%d-bit), page %s, debug=%v", processBits, url, desktopDebug)
+	data := filepath.Join(appDir(), "WebView2")
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
+		Debug:     desktopDebug,
 		DataPath:  data,
 		WindowOptions: webview2.WindowOptions{
 			Title:  "Liftside",
@@ -64,6 +101,7 @@ func runDesktop(url string) bool {
 		},
 	})
 	if w == nil {
+		log.Printf("WebView2 could not be created (runtime missing or failed to start)")
 		messageBox("Liftside", "Liftside needs the Microsoft Edge WebView2 Runtime, which this PC does not have.\n\n"+
 			"Install it from Microsoft (search \"WebView2 Runtime download\"), then start Liftside again.\n\n"+
 			"For now Liftside will open in your web browser.")
@@ -81,8 +119,35 @@ func runDesktop(url string) bool {
 	if small := iconFrom(icon16, 16); small != 0 {
 		procSendMessageW.Call(hwnd, wmSetIcon, iconSmall, small)
 	}
-	w.Init("window.liftsideDesktop = true;")
+	log.Printf("window created")
+	loaded := make(chan struct{}, 1)
+	w.Bind("liftsideLoaded", func() {
+		log.Printf("page loaded")
+		select {
+		case loaded <- struct{}{}:
+		default:
+		}
+	})
+	w.Bind("liftsideLog", func(msg string) { log.Printf("page: %s", msg) })
+	w.Init(`window.liftsideDesktop = true;
+window.addEventListener('error', (e) => { try { window.liftsideLog(String(e.message) + ' @ ' + e.filename + ':' + e.lineno); } catch (_) {} });
+window.addEventListener('unhandledrejection', (e) => { try { window.liftsideLog('promise: ' + String(e.reason)); } catch (_) {} });
+window.addEventListener('load', () => { try { window.liftsideLoaded(); } catch (_) {} });`)
+	go func() {
+		select {
+		case <-loaded:
+		case <-time.After(15 * time.Second):
+			log.Printf("page did not finish loading within 15 s")
+			w.Dispatch(func() {
+				messageBox("Liftside", "The Liftside window has not finished loading after 15 seconds.\n\n"+
+					"Please send a photo of this message and the file:\n"+logPath+"\n\n"+
+					"Tip: you can also open "+url+" in Chrome or Edge while Liftside is running.")
+			})
+		}
+	}()
+	log.Printf("navigating to %s", url)
 	w.Navigate(url)
 	w.Run()
+	log.Printf("window closed")
 	return true
 }

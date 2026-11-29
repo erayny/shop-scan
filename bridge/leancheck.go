@@ -229,14 +229,14 @@ func runLeanCheck(w io.Writer, s *Session, imperial bool, maxWait time.Duration)
 	for _, p := range pids {
 		names = append(names, pidDefs[p].name)
 	}
-	fmt.Fprintf(w, "%s engine. Recording: %s\n", kind, strings.Join(names, ", "))
+	fmt.Fprint(w, box("LEAN CHECK · "+strings.ToUpper(kind)+" ENGINE", []string{label("Recording ") + strings.Join(names, ", ")}, 76))
 	for c := range codes {
 		if h, ok := leanCodes[c]; ok {
-			fmt.Fprintf(w, "Related code on this car: %s  %s\n", c, h)
+			fmt.Fprintf(w, "%s Related code on this car: %s  %s\n", warnMark(), paint(cBold+cAmber, c), h)
 		}
 	}
-	fmt.Fprintln(w, "\nEngine warm, park or neutral.")
-	fmt.Fprintln(w, "STEP 1: let it IDLE.  STEP 2: when told, hold about 2,500 rpm.  Ctrl+C finishes early.")
+	fmt.Fprintln(w, "\n"+label("Engine warm, park or neutral. Ctrl+C finishes early."))
+	fmt.Fprintln(w, paint(cBold+cTeal, "STEP 1")+"  let it "+strong("IDLE")+".   "+paint(cBold+cTeal, "STEP 2")+"  when told, hold about "+strong("2,500 rpm")+".")
 
 	engine := s.Ecus[0]
 	for _, e := range s.Ecus {
@@ -276,19 +276,20 @@ loop:
 			nc++
 		}
 		if ni >= 15 && !told {
-			fmt.Fprintln(w, "\n>>> Idle done. Now hold about 2,500 rpm. <<<")
+			fmt.Fprintln(w, "\n"+paint(cBold+cBgTeal+cWhite, "  >> IDLE DONE: NOW HOLD ABOUT 2,500 RPM <<  "))
 			told = true
 		}
-		fmt.Fprintf(w, "\r  now %4.0f rpm · idle %2d/15 · 2,500 rpm %2d/15   ", rpm, min(ni, 15), min(nc, 15))
+		fmt.Fprintf(w, "\r  %s %s   %s %s   %s %s   ", label("now"), paint(cBold+cWhite, fmt.Sprintf("%4.0f rpm", rpm)), label("idle"), progress(ni, 15, 15), label("2,500 rpm"), progress(nc, 15, 15))
 		time.Sleep(100 * time.Millisecond)
 	}
 	idle, cruise, _, findings := analyzeLean(rows, diesel)
-	fmt.Fprintln(w, "\n\nWHAT THE DATA SUGGESTS (a guide for where to test next, not a diagnosis)")
+	fmt.Fprintln(w, "\n\n"+paint(cBold+cWhite, "WHAT THE DATA SUGGESTS")+label("  (a guide for where to test next, not a diagnosis)"))
 	for _, f := range findings {
-		tag := map[string]string{"suggests": "[!]", "normal": "[ok]", "info": "[i]"}[f.Kind]
-		fmt.Fprintf(w, "\n%s %s\n    %s\n", tag, f.Title, f.Detail)
+		tag := map[string]string{"suggests": "[!] " + warnMark(), "normal": "[ok] " + okMark(), "info": "[i] " + paint(cTeal, "●")}[f.Kind]
+		col := map[string]string{"suggests": cAmber, "normal": cGreen, "info": cTeal}[f.Kind]
+		fmt.Fprintf(w, "\n%s %s\n    %s\n", tag, paint(cBold+col, f.Title), f.Detail)
 		if f.Next != "" {
-			fmt.Fprintf(w, "    Next: %s\n", f.Next)
+			fmt.Fprintf(w, "    %s %s\n", paint(cBold+cTeal, "Next:"), f.Next)
 		}
 	}
 	fmt.Fprintf(w, "\n%-38s %14s %14s\n", fmt.Sprintf("Sensor (%d / %d readings)", idle.n, cruise.n), "Idle", "2,500 rpm")
