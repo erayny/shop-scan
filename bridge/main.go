@@ -17,6 +17,10 @@ import (
 	"time"
 )
 
+// defaultMode is "desktop" in Liftside-32.exe / Liftside-64.exe (set at build time):
+// the app opens in its own window instead of a browser.
+var defaultMode = "server"
+
 func main() {
 	port := flag.Int("port", 8534, "port on 127.0.0.1")
 	sim := flag.String("sim", "", "use a simulated device and car (benz, lexus29) instead of a real one")
@@ -42,13 +46,30 @@ func main() {
 	if flag.NArg() > 0 {
 		os.Exit(runCLI(os.Stdout, srv, flag.Args(), *device, logOpts{Seconds: *seconds, Out: *out, Pids: *pids, Imperial: !*metric, Interval: *interval}))
 	}
+	url := fmt.Sprintf("http://127.0.0.1:%d/", *port)
+	desktop := defaultMode == "desktop"
 	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
 	if err != nil {
+		if desktop {
+			// Liftside (or the bridge) is already running on this PC: just open a window onto it.
+			runDesktop(url)
+			return
+		}
 		fmt.Printf("Liftside Bridge cannot start: port %d is busy. Is it already running?\n", *port)
 		pause()
 		os.Exit(1)
 	}
-	url := fmt.Sprintf("http://127.0.0.1:%d/", *port)
+	if desktop {
+		h := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 5 * time.Second}
+		go h.Serve(ln)
+		if !runDesktop(url) {
+			// No WebView2: keep serving for the browser window we opened until the user quits.
+			messageBox("Liftside", "Liftside is running in your browser. Click OK to stop it.")
+		}
+		srv.Close()
+		h.Close()
+		return
+	}
 	fmt.Println("Liftside Bridge is running.")
 	fmt.Println("Open " + url + " in Chrome or Edge. Keep this window open while you scan; close it to stop.")
 	if devs, _ := srv.devices(); len(devs) == 0 {

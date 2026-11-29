@@ -26,6 +26,25 @@ Any **Bluetooth LE** ELM327-compatible OBD-II adapter, for example Vgate iCar Pr
 BLE, OBDLink CX or Veepeak BLE+. Classic-Bluetooth-only adapters cannot be used
 from a web app. No adapter yet? Use **Connect → demo car** to try every screen.
 
+## Liftside for Windows (desktop program)
+
+**Liftside-32.exe** is Liftside as a Windows program: its own window, icon and
+taskbar entry, no browser. It includes the J2534 bridge, so it talks to a
+pass-thru device (such as the MaxiFlash VCMI) directly. Download it from the
+site's `downloads/` folder and double-click it. It needs Microsoft's Edge
+WebView2 Runtime, which Windows 10 and 11 normally already have; if it is
+missing, Liftside says so and opens in the browser instead.
+
+- Dark workshop look by default (Settings → Look to change it).
+- Side panel with connection, modules and live battery voltage.
+- Live data as **gauges**, a **multi-trace graph** or cards; Record to CSV.
+- Scan results open with a system health ring and readiness tiles.
+- Scans are stored in `%LOCALAPPDATA%\Liftside`, separate from any browser.
+  Move them with Settings → Export / Restore backup.
+
+Use **Liftside-64.exe** only with a 64-bit J2534 driver. The command-line
+`liftside-bridge-32.exe` below is still there for `test`, `log` and `leancheck`.
+
 ## On a Windows PC with a J2534 pass-thru (MaxiFlash and others)
 
 **Liftside Bridge** lets Liftside use a J2534 pass-thru device through the

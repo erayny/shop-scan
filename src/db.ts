@@ -7,10 +7,20 @@ export interface Settings {
   id: 'shop';
   name: string; tel: string; email: string; address: string;
   technician: string; units: Units;
+  theme?: 'auto' | 'light' | 'dark';
 }
 export const DEFAULT_SETTINGS: Settings = {
   id: 'shop', name: '', tel: '', email: '', address: '', technician: '', units: 'imperial',
 };
+
+/** True inside the Liftside desktop program (Windows window, not a browser). */
+export const isDesktopApp = () => typeof window !== 'undefined' && !!(window as unknown as { liftsideDesktop?: boolean }).liftsideDesktop;
+
+/** Apply the theme setting to the page: desktop program defaults to dark, everything else follows the device. */
+export function applyTheme(s: Pick<Settings, 'theme'>) {
+  const theme = s.theme ?? (isDesktopApp() ? 'dark' : 'auto');
+  document.documentElement.dataset.theme = theme;
+}
 
 /** Last known details for a vehicle, for autofill on the next visit. */
 export interface Vehicle {

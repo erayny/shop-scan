@@ -13,6 +13,12 @@
   --c-warning: #8a5a00;
   --c-header: #12201e;
   --c-on-header: #ffffff;
+  --c-trace-1: #0f6e66;
+  --c-trace-2: #b4530b;
+  --c-trace-3: #5b45c9;
+  --c-trace-4: #a3175f;
+  --c-grid: #e6ecea;
+  --c-gauge-track: #dfe6e4;
   --fs-xs: 12px;
   --lh-xs: 16px;
   --fw-xs: 500;
@@ -54,4 +60,78 @@
   --l-tap: 48px;
   --font-sans: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+:root[data-theme="dark"] {
+  --c-bg: #0d1413;
+  --c-surface: #151e1d;
+  --c-border: #26332f;
+  --c-border-input: #6f8a84;
+  --c-text: #e5eeec;
+  --c-text-muted: #9cb0ab;
+  --c-accent: #36b3a4;
+  --c-on-accent: #04201c;
+  --c-danger: #ff6b6b;
+  --c-success: #4fd18a;
+  --c-warning: #f2b84b;
+  --c-header: #080e0d;
+  --c-on-header: #e5eeec;
+  --c-trace-1: #36b3a4;
+  --c-trace-2: #f29b4b;
+  --c-trace-3: #9d8cff;
+  --c-trace-4: #ff7ab8;
+  --c-grid: #1e2a28;
+  --c-gauge-track: #24312e;
+  --sh-card: 0 1px 2px rgba(0,0,0,.5);
+  --sh-pop: 0 12px 32px rgba(0,0,0,.6);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    --c-bg: #0d1413;
+    --c-surface: #151e1d;
+    --c-border: #26332f;
+    --c-border-input: #6f8a84;
+    --c-text: #e5eeec;
+    --c-text-muted: #9cb0ab;
+    --c-accent: #36b3a4;
+    --c-on-accent: #04201c;
+    --c-danger: #ff6b6b;
+    --c-success: #4fd18a;
+    --c-warning: #f2b84b;
+    --c-header: #080e0d;
+    --c-on-header: #e5eeec;
+    --c-trace-1: #36b3a4;
+    --c-trace-2: #f29b4b;
+    --c-trace-3: #9d8cff;
+    --c-trace-4: #ff7ab8;
+    --c-grid: #1e2a28;
+    --c-gauge-track: #24312e;
+    --sh-card: 0 1px 2px rgba(0,0,0,.5);
+    --sh-pop: 0 12px 32px rgba(0,0,0,.6);
+    color-scheme: dark;
+  }
+}
+@media print {
+  :root[data-theme] {
+    --c-bg: #ffffff;
+    --c-surface: #f2f5f4;
+    --c-border: #dfe6e4;
+    --c-border-input: #7c8591;
+    --c-text: #16191d;
+    --c-text-muted: #59626e;
+    --c-accent: #0f6e66;
+    --c-on-accent: #ffffff;
+    --c-danger: #c22f2f;
+    --c-success: #1d7a4a;
+    --c-warning: #8a5a00;
+    --c-header: #12201e;
+    --c-on-header: #ffffff;
+    --c-trace-1: #0f6e66;
+    --c-trace-2: #b4530b;
+    --c-trace-3: #5b45c9;
+    --c-trace-4: #a3175f;
+    --c-grid: #e6ecea;
+    --c-gauge-track: #dfe6e4;
+    color-scheme: light;
+  }
 }

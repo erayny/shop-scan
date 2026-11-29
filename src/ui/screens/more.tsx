@@ -7,6 +7,18 @@ import { db, getSettings, type ScanRecord, type Vehicle, DEFAULT_SETTINGS, type 
 import { PIDS, displayValue, formatNumber, pidDef } from '../../obd/decode';
 import { readLive, readSupportedPids } from '../../obd/scan';
 import { recordingCsv, recordingFileName, type RecordedRow } from '../../obd/recording';
+import { Gauge, ScopeGraph, type Zone } from '../viz';
+
+// Warning and danger zones for the dials, in metric (converted for display).
+const ZONES: Record<number, Zone[]> = {
+  0x0c: [{ from: 4500, to: 5500, kind: 'warn' }, { from: 5500, to: 7000, kind: 'danger' }],
+  0x05: [{ from: 105, to: 115, kind: 'warn' }, { from: 115, to: 130, kind: 'danger' }],
+  0x5c: [{ from: 130, to: 140, kind: 'warn' }, { from: 140, to: 150, kind: 'danger' }],
+  0x42: [{ from: 10, to: 11.8, kind: 'danger' }, { from: 11.8, to: 12.3, kind: 'warn' }, { from: 15.2, to: 16, kind: 'warn' }],
+};
+const TRACE_VARS = ['--c-trace-1', '--c-trace-2', '--c-trace-3', '--c-trace-4'];
+type LiveView = 'gauges' | 'graph' | 'cards';
+const readView = (): LiveView => { try { return (localStorage.getItem('liftside-live-view') as LiveView) || 'gauges'; } catch { return 'gauges'; } };
 
 const title = (s: { year: string; make: string; model: string }) => [s.year, s.make, s.model].filter(Boolean).join(' ') || 'Vehicle';
 
@@ -90,6 +102,8 @@ export function Live() {
   const [supported, setSupported] = useState<number[] | null>(null);
   const [picked, setPicked] = useState<number[]>(DEFAULT_LIVE);
   const [running, setRunning] = useState(true);
+  const [view, setViewState] = useState<LiveView>(readView);
+  const setView = (v: LiveView) => { setViewState(v); try { localStorage.setItem('liftside-live-view', v); } catch { /* ignore */ } };
   const [series, setSeries] = useState<Record<number, { t: number; v: number }[]>>({});
   const pickedRef = useRef(picked); pickedRef.current = picked;
   const runRef = useRef(running); runRef.current = running;
@@ -137,7 +151,7 @@ export function Live() {
             const v = await readLive(conn.elm!, pid);
             if (v !== null) {
               sweep[pid] = v;
-              setSeries((p) => ({ ...p, [pid]: [...(p[pid] ?? []).slice(-59), { t: Date.now(), v }] }));
+              setSeries((p) => ({ ...p, [pid]: [...(p[pid] ?? []).slice(-599), { t: Date.now(), v }] }));
             }
           } catch { await new Promise((r) => setTimeout(r, 300)); }
         }
@@ -174,13 +188,47 @@ export function Live() {
           {lastRec.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => download(lastRec)}><Download size={14} aria-hidden /> Download again</button>}
         </p>
       )}
+      <div className="row" style={{ justifyContent: 'space-between', marginTop: 12 }}>
+        <div className="view-switch" role="group" aria-label="View">
+          {(['gauges', 'graph', 'cards'] as const).map((v) => (
+            <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v === 'gauges' ? 'Gauges' : v === 'graph' ? 'Graph' : 'Cards'}</button>
+          ))}
+        </div>
+        {view === 'graph' && picked.length > 4 && <span className="small muted">The graph shows the first 4 sensors you picked.</span>}
+      </div>
       <p className="small muted">Fewer sensors update faster. Tap to add or remove. Chasing a lean code? Try the guided <Link to="/lean">Lean check</Link>.</p>
       <div className="pid-picker" role="group" aria-label="Sensors">
         {PIDS.filter((p) => !supported || supported.includes(p.pid)).map((p) => (
           <button key={p.pid} className="chip" aria-pressed={picked.includes(p.pid)} onClick={() => toggle(p.pid)}>{p.name}</button>
         ))}
       </div>
-      {supported === null ? <p className="muted">Asking the car which sensors it supports…</p> : (
+      {supported === null ? <p className="muted">Asking the car which sensors it supports…</p> : view === 'gauges' ? (
+        <div className="gauges">
+          {picked.map((pid) => {
+            const def = pidDef(pid)!;
+            const pts = series[pid] ?? [];
+            const last = pts[pts.length - 1];
+            const conv = (x: number) => displayValue(def, x, settings.units).value;
+            const unit = displayValue(def, 0, settings.units).unit;
+            const lo = conv(def.min ?? 0), hi = conv(def.max ?? 100);
+            const zones = (ZONES[pid] ?? []).map((z) => ({ ...z, from: conv(z.from), to: conv(z.to) }));
+            const digits = unit === 'λ' ? 2 : unit === 'V' || (unit === '%' && hi - lo <= 60) ? 1 : 0;
+            return <Gauge key={pid} label={def.name} value={last ? conv(last.v) : null} min={Math.min(lo, hi)} max={Math.max(lo, hi)} unit={unit} zones={zones} digits={digits} stale={!last || Date.now() - last.t > 3000} />;
+          })}
+        </div>
+      ) : view === 'graph' ? (
+        <ScopeGraph traces={picked.slice(0, 4).map((pid, i) => {
+          const def = pidDef(pid)!;
+          const conv = (x: number) => displayValue(def, x, settings.units).value;
+          const unit = displayValue(def, 0, settings.units).unit;
+          return {
+            label: def.name, unit, colorVar: TRACE_VARS[i],
+            points: (series[pid] ?? []).map((p) => ({ t: p.t, v: conv(p.v) })),
+            min: def.min !== undefined ? conv(def.min) : undefined, max: def.max !== undefined ? conv(def.max) : undefined,
+            digits: unit === 'λ' ? 3 : unit === 'rpm' ? 0 : 1,
+          };
+        })} />
+      ) : (
         <div className="cards">
           {picked.map((pid) => {
             const def = pidDef(pid)!;
@@ -193,7 +241,7 @@ export function Live() {
               <div key={pid} className={`value-card ${stale ? 'stale' : ''}`} aria-live="off">
                 <div className="small muted">{def.name}</div>
                 <div><span className="v">{last ? formatNumber(d.value, d.unit) : '—'}</span> <span className="muted">{d.unit}</span></div>
-                <Sparkline values={pts.map((p) => conv(p.v))} min={def.min !== undefined ? conv(def.min) : undefined} max={def.max !== undefined ? conv(def.max) : undefined} />
+                <Sparkline values={pts.slice(-60).map((p) => conv(p.v))} min={def.min !== undefined ? conv(def.min) : undefined} max={def.max !== undefined ? conv(def.max) : undefined} />
               </div>
             );
           })}

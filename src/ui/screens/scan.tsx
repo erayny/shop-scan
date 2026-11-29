@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
-import { AlertTriangle, CheckCircle2, FileText, MessageSquare, Printer, RefreshCw, Share2, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, FileText, MessageSquare, Printer, RefreshCw, Share2, Trash2 } from 'lucide-react';
+import { HealthRing } from '../viz';
 import { useConn } from '../conn';
 import { Button, ButtonLink, Dialog, Empty, Field, StatusBadge, StepList, SystemRow, fmtDate, useToast, type StepState } from '../kit';
 import { db, getSettings, newReportId, vehicleKey, type ScanRecord, type Settings, DEFAULT_SETTINGS } from '../../db';
@@ -237,6 +238,22 @@ export function ScanView() {
         <div>
           <b>{faults ? `${faults} trouble code${faults > 1 ? 's' : ''} found` : 'No trouble codes'}</b>
           <span>{r.milOn ? 'Check engine light is ON.' : 'Check engine light is off.'} {r.voltage ? `Battery ${r.voltage.toFixed(1)} V.` : ''}</span>
+        </div>
+      </div>
+      <div className="health" aria-label="Vehicle health overview">
+        <HealthRing ok={r.systems.filter((x) => x.status === 'ok').length} fault={r.systems.filter((x) => x.status === 'fault').length} />
+        <div>
+          <h3>Emissions readiness</h3>
+          {r.monitors.some((m) => m.supported) ? (
+            <div className="monitor-tiles">
+              {r.monitors.filter((m) => m.supported).map((m) => (
+                <div key={m.name} className={`mtile ${m.complete ? 'ok' : 'no'}`} title={m.complete ? 'Complete' : 'Not ready'}>
+                  {m.complete ? <CheckCircle2 size={16} aria-label="Complete" /> : <Clock size={16} aria-label="Not ready" />}
+                  <span>{m.name}</span>
+                </div>
+              ))}
+            </div>
+          ) : <p className="muted small">Not reported by this vehicle.</p>}
         </div>
       </div>
       <div className="row no-print">

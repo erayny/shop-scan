@@ -123,7 +123,7 @@ const run = async () => {
   await test('F02-H3', 'older ISO 9141 car: VIN, misfire codes', async (p) => {
     await scanCar(p, 'accord');
     await p.getByText('Cylinder 2 misfire detected').waitFor();
-    expect(await p.getByText('ISO 9141-2').isVisible(), 'protocol not shown');
+    expect(await p.locator('main').getByText('ISO 9141-2').isVisible(), 'protocol not shown');
   });
 
   await test('F02-E1', 'double tap on Start scan makes one scan, not two', async (p) => {
@@ -176,8 +176,15 @@ const run = async () => {
   await test('F04-H1', 'live data streams values and can be paused', async (p) => {
     await connectDemo(p, 'camry');
     await p.getByRole('link', { name: 'Live data' }).click();
+    // Gauges are the default view: needles move once values arrive.
+    await p.waitForFunction(() => [...document.querySelectorAll('.g-value')].some((e) => /\d/.test(e.textContent)), null, { timeout: 15000 });
+    await axe(p, 'live gauges');
+    await p.getByRole('button', { name: 'Graph', exact: true }).click();
+    await p.locator('.scope canvas').waitFor();
+    await axe(p, 'live graph');
+    await p.getByRole('button', { name: 'Cards', exact: true }).click();
     await p.waitForFunction(() => [...document.querySelectorAll('.value-card .v')].some((e) => /\d/.test(e.textContent)), null, { timeout: 15000 });
-    await axe(p, 'live');
+    await axe(p, 'live cards');
     await p.getByRole('button', { name: /Pause/ }).click();
     await p.getByRole('button', { name: /Resume/ }).waitFor();
     await p.getByRole('button', { name: 'Engine RPM' }).click();

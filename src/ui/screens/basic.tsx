@@ -7,7 +7,7 @@ import { bluetoothAvailable } from '../../obd/transport';
 import { SIM_CARS } from '../../obd/sim';
 import { bridgeDevices, type J2534Device } from '../../obd/j2534';
 import type { ConnectKind } from '../conn';
-import { db, getSettings, exportAll, importAll, forgetCustomer, DEFAULT_SETTINGS, type Settings } from '../../db';
+import { db, getSettings, exportAll, importAll, forgetCustomer, applyTheme, isDesktopApp, DEFAULT_SETTINGS, type Settings } from '../../db';
 import { BRAND } from '../../brand';
 
 // S01 Home
@@ -144,7 +144,7 @@ export function SettingsScreen() {
   const [forget, setForget] = useState('');
   useEffect(() => { getSettings().then(setS); }, []);
   const set = (k: keyof Settings) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { const v = e.target.value; setS((p) => ({ ...(p ?? DEFAULT_SETTINGS), [k]: v })); };
-  const save = async () => { if (s) { await db.settings.put(s); toast('success', 'Settings saved'); } };
+  const save = async () => { if (s) { await db.settings.put(s); applyTheme(s); toast('success', 'Settings saved'); } };
   const doExport = async () => {
     const blob = new Blob([await exportAll()], { type: 'application/json' });
     const a = document.createElement('a');
@@ -174,6 +174,14 @@ export function SettingsScreen() {
           <select id="units" value={s.units} onChange={set('units')}>
             <option value="imperial">Miles, °F, psi</option>
             <option value="metric">Kilometres, °C, kPa</option>
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="theme">Look</label>
+          <select id="theme" value={s.theme ?? (isDesktopApp() ? 'dark' : 'auto')} onChange={(e) => { const v = e.target.value as Settings['theme']; setS({ ...s, theme: v }); applyTheme({ theme: v }); }}>
+            <option value="auto">Follow this device</option>
+            <option value="dark">Dark workshop</option>
+            <option value="light">Light</option>
           </select>
         </div>
       </div>
