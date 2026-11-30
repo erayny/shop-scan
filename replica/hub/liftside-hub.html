@@ -143,14 +143,17 @@ footer { color: var(--muted); font-size: .82rem; padding-bottom: 32px; }
             <tr><td>Airflow (MAF)</td><td class="v">~9 g/s</td><td class="v">~33–42 g/s</td><td>About 4×. Healthy.</td></tr>
             <tr><td>Boost</td><td class="v">~+0.5 psi</td><td class="v">~+3–5 psi</td><td>Turbo responds.</td></tr>
             <tr><td>Charging</td><td class="v">14.9 V</td><td class="v">14.9 V</td><td>Normal.</td></tr>
-            <tr><td>Coolant</td><td class="v">221–225 °F</td><td class="v">—</td><td>Warm side. Check spec and fan.</td></tr>
+            <tr><td>Coolant</td><td class="v">221–225 °F</td><td class="v">peaks 237–246 °F driving (30 Nov)</td><td><b>Running hot.</b> About 20 °F above oil. Check before loading the engine.</td></tr>
             <tr><td>Lambda</td><td class="v">2.000</td><td class="v">2.000</td><td>Pinned at the generic limit. Read it on the MaxiSys.</td></tr>
             <tr><td>EGR command / error</td><td class="v">not reported</td><td class="v">not reported</td><td>Use MaxiSys Land Rover live data.</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="note">Generic data points away from fuel supply, MAF and turbo, and toward the EGR system (matches P245B) and the lambda reading.</p>
+      <p class="note">30 Nov road test (40 min, up to 66 mph, full load): rail pressure to 26,000 psi, boost to 22.6 psi and airflow to 148 g/s are healthy; lambda 1.3–1.7 under load, so it is not running lean under load. The coolant running hot plus P245B points at the EGR cooler (possible internal leak) or the cooling system, to be confirmed.</p>
       <ul class="steps" id="steps">
+        <li><label><input type="checkbox" id="s8"><span>Coolant: cold level and any loss; dash gauge; IR thermometer on the thermostat housing vs the 230 °F+ reading</span></label></li>
+        <li><label><input type="checkbox" id="s9"><span>Cooling system pressure test and combustion gas (block) test; thermostat, pump, radiator, fans</span></label></li>
+        <li><label><input type="checkbox" id="s10"><span>EGR cooler pressure test (internal coolant leak?)</span></label></li>
         <li><label><input type="checkbox" id="s1"><span>P245B: check the bypass valve wiring and connector</span></label></li>
         <li><label><input type="checkbox" id="s2"><span>P245B: check the vacuum hose and control solenoid (if vacuum-operated)</span></label></li>
         <li><label><input type="checkbox" id="s3"><span>MaxiSys active test: command the EGR cooler bypass and confirm it moves (commanded = actual)</span></label></li>
