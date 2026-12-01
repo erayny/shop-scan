@@ -50,7 +50,18 @@ export function Connect() {
   const [remembered, setRemembered] = useState<BluetoothDevice | null>(null);
   useEffect(() => { rememberedAdapter().then(setRemembered); }, []);
   const [device, setDevice] = useState('');
-  useEffect(() => { bridgeDevices().then((d) => { setPassthru(d); if (d?.length) setDevice(d[0].name); }); }, []);
+  useEffect(() => {
+    bridgeDevices().then((d) => {
+      if (!d) { setPassthru(null); return; }
+      // Wired entries first, Bluetooth/wireless last; then the device that connected last time.
+      const wireless = (x: J2534Device) => /bluetooth|wireless|wi-?fi|\bbt\b/i.test(x.name);
+      const sorted = [...d].sort((a, b) => Number(wireless(a)) - Number(wireless(b)));
+      setPassthru(sorted);
+      let last = '';
+      try { last = localStorage.getItem('liftside-last-passthru') || ''; } catch { /* ignore */ }
+      setDevice((sorted.find((x) => x.name === last) ?? sorted[0])?.name ?? '');
+    });
+  }, []);
   const order = ['bluetooth', 'reset', 'protocol', 'ecus'] as const;
   const idx = conn.step ? order.indexOf(conn.step) : -1;
   const stateOf = (i: number): StepState => {
@@ -62,6 +73,7 @@ export function Connect() {
   };
   const go = async (kind: ConnectKind) => {
     const ok = await conn.connect(kind);
+    if (ok && typeof kind === 'object' && 'j2534' in kind) { try { localStorage.setItem('liftside-last-passthru', kind.j2534); } catch { /* ignore */ } }
     if (ok && next === 'scan') nav('/scan/new');
     if (ok && next === 'live') nav('/live');
     if (ok && next?.startsWith('/')) nav(next, { replace: true });

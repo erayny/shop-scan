@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -68,7 +69,11 @@ func (s *Session) setFilters() error {
 // OpenSession opens the device and tries each CAN setup until the car answers 0100.
 func OpenSession(pt PassThru, device string) (*Session, error) {
 	if err := pt.Open(); err != nil {
-		return nil, fmt.Errorf("could not open %s: %w", device, err)
+		hint := ""
+		if strings.Contains(err.Error(), "code 8)") || strings.Contains(strings.ToLower(err.Error()), "not connected") {
+			hint = ". The driver cannot see the device: check its USB cable or Bluetooth link, or if this device has several entries (for example USB and Bluetooth), choose the other one"
+		}
+		return nil, fmt.Errorf("could not open %s: %w%s", device, err, hint)
 	}
 	var lastErr error
 	for _, st := range setups {
