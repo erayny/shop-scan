@@ -41,7 +41,7 @@ function SidePanel() {
       </nav>
       <div className="side-card" aria-live="polite">
         <h4>Connection</h4>
-        <Link to="/connect"><StatusPill status={conn.status} /></Link>
+        <Link to="/connect"><StatusPill status={conn.status} label={conn.reconnecting ? 'Reconnecting…' : undefined} /></Link>
         {conn.status === 'connected' ? (
           <>
             <span><b>{conn.adapterName}</b></span>
@@ -74,7 +74,7 @@ function Shell() {
         {!home && <button className="back btn-ghost" style={{ color: 'inherit', border: 0 }} onClick={() => nav(-1)} aria-label="Back"><ChevronLeft size={24} /></button>}
         <Link to="/" className="brand"><Stethoscope size={22} aria-hidden /> {BRAND.name}</Link>
         <span className="spacer" />
-        <Link to="/connect" aria-label="Adapter connection"><StatusPill status={conn.status} /></Link>
+        <Link to="/connect" aria-label="Adapter connection"><StatusPill status={conn.status} label={conn.reconnecting ? 'Reconnecting…' : undefined} /></Link>
       </header>
       {conn.isDemo && conn.status === 'connected' && <div className="demo-banner">Demo car connected: results are simulated.</div>}
       <div className="shell">

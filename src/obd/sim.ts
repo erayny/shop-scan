@@ -100,6 +100,10 @@ export class SimTransport implements Transport {
   private start = Date.now();
   /** Set to make the next command go unanswered (clone-adapter behaviour, for tests). */
   dropNext = 0;
+  /** False after unplug() until reconnect(): commands go nowhere, like a dropped Bluetooth link. */
+  linked = true;
+  /** Times reconnect() has been called (tests). */
+  reconnects = 0;
   ignitionOn = true;
 
   constructor(carKey: string, private delayMs = 15) {
@@ -113,12 +117,19 @@ export class SimTransport implements Transport {
   async disconnect() { this.discCbs.forEach((cb) => cb()); }
   onData(cb: (c: string) => void) { this.dataCbs.push(cb); }
   onDisconnect(cb: () => void) { this.discCbs.push(cb); }
-  unplug() { this.discCbs.forEach((cb) => cb()); }
+  unplug() { this.linked = false; this.discCbs.forEach((cb) => cb()); }
+  async reconnect() {
+    await this.wait(this.delayMs * 4);
+    this.reconnects++;
+    this.linked = true;
+    this.echo = true; this.headers = false; this.spaces = true; this.protocolFound = false;
+  }
 
   private wait(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
 
   async write(text: string): Promise<void> {
     const cmd = text.replace(/[\r\n\s]/g, '').toUpperCase();
+    if (!this.linked) throw new Error('The adapter is not connected.');
     if (this.dropNext > 0) { this.dropNext--; return; }
     const searching = !this.protocolFound && /^[0-9A-F]+$/.test(cmd);
     await this.wait(searching ? this.delayMs * 10 : this.delayMs);

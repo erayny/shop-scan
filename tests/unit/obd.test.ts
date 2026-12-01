@@ -184,3 +184,20 @@ describe('live data addressing', () => {
     expect(calls).toEqual(['7E8 010C']);
   });
 });
+
+describe('dropped Bluetooth link', () => {
+  it('reconnects the same adapter and scans again', async () => {
+    const t = new SimTransport('benz', 1);
+    await t.connect();
+    const elm = new Elm327(t, { timeoutMs: 300 });
+    await elm.init();
+    t.unplug();
+    await expect(elm.request('0100')).rejects.toThrow();
+    await t.reconnect();
+    await elm.init();
+    const r = await runAutoScan(elm);
+    expect(t.reconnects).toBe(1);
+    expect(r.vin).toBe('WDDNG8GB0AA000215');
+    expect(r.dtcs.length).toBeGreaterThan(0);
+  });
+});

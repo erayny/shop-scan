@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Bluetooth, Car, Cable, FileText, Gauge, Settings as Cog, Stethoscope, Download, Upload } from 'lucide-react';
 import { useConn } from '../conn';
 import { Button, ButtonLink, Field, StatusPill, StepList, useToast, type StepState } from '../kit';
-import { bluetoothAvailable } from '../../obd/transport';
+import { bluetoothAvailable, rememberedAdapter } from '../../obd/transport';
 import { SIM_CARS } from '../../obd/sim';
 import { bridgeDevices, type J2534Device } from '../../obd/j2534';
 import type { ConnectKind } from '../conn';
@@ -47,6 +47,8 @@ export function Connect() {
   const next = params.get('next');
   const [sim, setSim] = useState(SIM_CARS[1].key);
   const [passthru, setPassthru] = useState<J2534Device[] | null>(null);
+  const [remembered, setRemembered] = useState<BluetoothDevice | null>(null);
+  useEffect(() => { rememberedAdapter().then(setRemembered); }, []);
   const [device, setDevice] = useState('');
   useEffect(() => { bridgeDevices().then((d) => { setPassthru(d); if (d?.length) setDevice(d[0].name); }); }, []);
   const order = ['bluetooth', 'reset', 'protocol', 'ecus'] as const;
@@ -70,7 +72,7 @@ export function Connect() {
       <h1>Connect adapter</h1>
       <p className="muted">{passthru ? 'Plug the pass-thru device into the car and into this PC, turn the ignition on (engine can be off), then connect.' : 'Plug the Bluetooth OBD adapter into the port under the dash, turn the ignition on (engine can be off), then connect.'}</p>
       <div className="row">
-        <StatusPill status={conn.status} />
+        <StatusPill status={conn.status} label={conn.reconnecting ? 'Reconnecting…' : undefined} />
         {conn.status === 'connected' && <span className="small muted">{conn.adapterName} · {conn.protocol}</span>}
       </div>
       <StepList steps={[
@@ -105,8 +107,10 @@ export function Connect() {
             </div>
           )}
           <div className="row">
-            <Button onClick={() => go('ble')} loading={busy} disabled={!bluetoothAvailable()}><Bluetooth size={20} aria-hidden /> Connect Bluetooth adapter</Button>
+            {remembered && <Button onClick={() => go({ bleDevice: remembered })} loading={busy}><Bluetooth size={20} aria-hidden /> Reconnect {remembered.name || 'last adapter'}</Button>}
+            <Button variant={remembered ? 'secondary' : 'primary'} onClick={() => go('ble')} loading={busy && !remembered} disabled={!bluetoothAvailable() || busy}><Bluetooth size={20} aria-hidden /> {remembered ? 'Choose another adapter' : 'Connect Bluetooth adapter'}</Button>
           </div>
+          {bluetoothAvailable() && <p className="small muted" style={{ marginTop: 8 }}>Connect from here only. Do not pair a Bluetooth LE adapter in Android's Bluetooth settings; if you already did, choose Forget there. Classic-only Bluetooth adapters do not work in Chrome.</p>}
           {!bluetoothAvailable() && <p className="small muted" style={{ marginTop: 8 }}>This browser has no Bluetooth access. On the shop tablet, open this app in Chrome. You can still try the demo car below.</p>}
           {passthru === null && (
             <p className="small muted" style={{ marginTop: 8 }}>

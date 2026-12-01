@@ -15,6 +15,8 @@ export class Elm327 {
   family: ProtocolFamily = 'can11';
   protocolName = '';
   adapterVersion = '';
+  /** When the last command was sent (for the Bluetooth keep-alive). */
+  lastActivity = Date.now();
   ecus: string[] = [];
   private timeoutMs: number;
   private log: (line: string) => void;
@@ -44,6 +46,7 @@ export class Elm327 {
     const run = async () => {
       this.buf = '';
       this.log(`> ${cmd}`);
+      this.lastActivity = Date.now();
       const reply = new Promise<string>((resolve, reject) => {
         const timer = setTimeout(() => {
           this.waiter = null;

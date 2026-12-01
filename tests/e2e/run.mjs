@@ -154,6 +154,18 @@ const run = async () => {
     await p.getByText('3 trouble codes found').waitFor();
   });
 
+  await test('B-1', 'adapter link drops: Liftside reconnects by itself and live data carries on', async (p) => {
+    await connectDemo(p, 'camry');
+    await p.getByRole('link', { name: 'Live data' }).click();
+    await p.waitForFunction(() => [...document.querySelectorAll('.g-value')].some((e) => /\d/.test(e.textContent)), null, { timeout: 15000 });
+    await p.evaluate(() => window.__liftsideSim.unplug());
+    await p.getByText('Reconnecting…').first().waitFor({ timeout: 5000 });
+    await p.getByRole('link', { name: 'Adapter connection' }).getByText('Connected').waitFor({ timeout: 20000 });
+    const before = await p.evaluate(() => document.querySelector('.g-value')?.textContent);
+    await p.waitForFunction((b) => document.querySelector('.g-value')?.textContent !== b, before, { timeout: 15000 });
+    expect(await p.evaluate(() => window.__liftsideSim.reconnects) === 1, 'expected one reconnect');
+  });
+
   await test('F03-H1', 'clear codes warns first, then light is off and permanent code stays', async (p) => {
     await scanCar(p, 'benz');
     await p.getByRole('button', { name: 'Clear codes' }).click();
